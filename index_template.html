@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GiftDrop — Симулятор казино подарков и NFT Telegram</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🎁</div>
+      <div>
+        <div class="brand-title">GiftDrop <span>TG Casino</span></div>
+        <div class="brand-sub" id="brandSub">Все 163 подарка Telegram • Виртуальный симулятор</div>
+      </div>
+    </div>
+
+    <div class="balances">
+      <div class="bal-pill lvl" id="lvlPill" title="Уровень и опыт">LVL 1 • 0 XP</div>
+      <div class="bal-pill star" title="Виртуальные Звёзды Telegram">⭐ <span id="balStars">2 500</span></div>
+      <div class="bal-pill ton" title="Виртуальный TON (1 TON = 180 ⭐)">💎 <span id="balTon">0.00</span></div>
+      <button class="hdr-btn gold" id="btnDaily" title="Ежедневный бонус">🎁 Бонус</button>
+      <button class="hdr-btn green" id="btnFaucet" title="Бесплатные виртуальные звёзды если мало баланса">+Звёзды</button>
+      <button class="hdr-btn" id="btnSound" title="Звуковые эффекты">🔊</button>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav" role="tablist">
+    <button class="nav-btn active" data-view="cases">🎰 Кейсы</button>
+    <button class="nav-btn" data-view="upgrader">⬆️ Апгрейд</button>
+    <button class="nav-btn" data-view="crash">🚀 Краш</button>
+    <button class="nav-btn" data-view="mines">💣 Мины</button>
+    <button class="nav-btn" data-view="contracts">⚗️ Крафт</button>
+    <button class="nav-btn" data-view="inventory">🎒 Инвентарь <span class="nav-badge" id="invCount">0</span></button>
+    <button class="nav-btn" data-view="codex">📖 Все подарки <span class="nav-badge" id="codexCount">0/163</span></button>
+    <button class="nav-btn" data-view="profile">💾 Профиль и сейвы</button>
+  </nav>
+
+  <main class="wrap">
+    <!-- CASES VIEW -->
+    <section id="view-cases" class="view active">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Кейсы подарков и NFT Telegram</h2>
+            <p class="panel-sub">Выбирай кейс — все 123 коллекционные NFT-коллекции, 29 лимиток и 11 обычных подарков в дропе!</p>
+          </div>
+          <div class="toolbar">
+            <span class="panel-sub">Открыть сразу:</span>
+            <div class="segmented" id="multiOpenSeg">
+              <button class="seg active" data-n="1">×1</button>
+              <button class="seg" data-n="3">×3</button>
+              <button class="seg" data-n="5">×5</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="chkFastOpen" /> Быстро
+            </label>
+          </div>
+        </div>
+        <div class="cases-grid" id="casesGrid"></div>
+      </div>
+
+      <div class="panel" id="activeCasePanel">
+        <div class="panel-head">
+          <div>
+            <h2 id="activeCaseTitle">Стартовый кейс</h2>
+            <p class="panel-sub" id="activeCaseDesc"></p>
+          </div>
+          <div class="odds-strip" id="activeCaseOdds"></div>
+        </div>
+
+        <div class="roulette-stack" id="rouletteStack"></div>
+
+        <div class="spin-bar">
+          <div class="panel-sub" id="activeCaseInfo">Выберите кейс и крутите рулетку!</div>
+          <button class="btn btn-gold" id="btnOpenCase">🎰 Крутить за 50 ⭐</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Содержимое выбранного кейса</h2>
+          <span class="panel-sub" id="caseContentsCount"></span>
+        </div>
+        <div class="gift-grid" id="caseContentsGrid"></div>
+      </div>
+    </section>
+
+    <!-- UPGRADER VIEW -->
+    <section id="view-upgrader" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Апгрейдер подарков</h2>
+            <p class="panel-sub">Поставь подарок(и) из инвентаря и/или ⭐ звёзды, выбери цель и поймай зелёный сектор! (RTP ≈ 94%)</p>
+          </div>
+        </div>
+
+        <div class="upgrader-grid">
+          <div class="upg-slot">
+            <div>
+              <strong>Твоя ставка</strong>
+              <div class="panel-sub">Выбери подарок из списка ниже</div>
+            </div>
+            <div id="upgStakePreview" style="text-align:center;color:var(--muted);padding:12px 0;">Подарок не выбран</div>
+            <div class="field">
+              <span>Добавить ⭐ к ставке:</span>
+              <div style="display:flex;gap:6px;">
+                <input type="number" id="upgExtraStars" class="input" style="flex:1;" min="0" value="0" />
+                <button class="btn btn-sm" id="btnUpgMaxStars">Макс</button>
+              </div>
+            </div>
+            <div class="panel-sub" style="font-family:var(--mono);">Сумма: <b id="upgStakeTotal" style="color:var(--star)">0 ⭐</b></div>
+          </div>
+
+          <div class="upg-wheel-wrap">
+            <canvas id="upgCanvas" width="260" height="260"></canvas>
+            <div style="font-family:var(--mono);font-size:16px;font-weight:800;">Шанс: <span id="upgChance" style="color:var(--green)">0.0%</span></div>
+            <div id="upgResultTxt" class="panel-sub" style="min-height:18px;font-weight:700;"></div>
+            <button class="btn btn-primary" id="btnSpinUpgrade" disabled>⬆️ Апгрейднуть</button>
+          </div>
+
+          <div class="upg-slot">
+            <div>
+              <strong>Целевой подарок</strong>
+              <div class="panel-sub">Выбери любой подарок из 163 подарков TG</div>
+            </div>
+            <div id="upgTargetPreview" style="text-align:center;color:var(--muted);padding:12px 0;">Цель не выбрана</div>
+            <div class="field">
+              <span>Быстрый выбор множителя:</span>
+              <div class="quick-bets" id="upgQuickMults">
+                <button class="btn btn-xs" data-m="1.5">×1.5</button>
+                <button class="btn btn-xs" data-m="2">×2</button>
+                <button class="btn btn-xs" data-m="3">×3</button>
+                <button class="btn btn-xs" data-m="5">×5</button>
+                <button class="btn btn-xs" data-m="10">×10</button>
+              </div>
+            </div>
+            <div class="panel-sub" style="font-family:var(--mono);">Цель: <b id="upgTargetVal" style="color:var(--star)">0 ⭐</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="upgrader-pickers" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
+        <div class="panel">
+          <div class="panel-head"><h2>Твой инвентарь (клик — выбрать ставку)</h2></div>
+          <div class="gift-grid" id="upgInvPicker" style="max-height:380px;overflow-y:auto;"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Цели (все подарки TG)</h2>
+            <input type="text" id="upgSearch" class="input" placeholder="Поиск цели..." style="width:160px;" />
+          </div>
+          <div class="gift-grid" id="upgTargetPicker" style="max-height:380px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRASH VIEW -->
+    <section id="view-crash" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Краш — Ракета Telegram</h2>
+            <p class="panel-sub">Успей забрать выигрыш до взрыва ракеты! История последних раундов справа.</p>
+          </div>
+          <div class="history-chips" id="crashHistory"></div>
+        </div>
+
+        <div class="crash-grid">
+          <div class="panel" style="background:var(--bg-2);">
+            <div class="field">
+              <span>Ставка (⭐ звёзды)</span>
+              <input type="number" id="crashBet" class="input" min="10" value="100" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-cb="50">50</button>
+                <button class="btn btn-xs" data-cb="200">200</button>
+                <button class="btn btn-xs" data-cb="500">500</button>
+                <button class="btn btn-xs" data-cb="half">½</button>
+                <button class="btn btn-xs" data-cb="all">ВСЁ</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Авто-вывод (0 = вручную)</span>
+              <input type="number" id="crashAuto" class="input" step="0.1" min="0" value="2.0" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-ca="1.5">1.5×</button>
+                <button class="btn btn-xs" data-ca="2.0">2×</button>
+                <button class="btn btn-xs" data-ca="3.0">3×</button>
+                <button class="btn btn-xs" data-ca="5.0">5×</button>
+                <button class="btn btn-xs" data-ca="10">10×</button>
+              </div>
+            </div>
+            <button class="btn btn-gold" id="btnCrashStart">🚀 Старт раунда</button>
+            <button class="btn btn-green hidden" id="btnCrashCashout">💰 Забрать</button>
+            <div class="panel-sub" id="crashStatus">Сделай ставку и запускай ракету!</div>
+          </div>
+
+          <div class="crash-canvas-wrap">
+            <canvas id="crashCanvas"></canvas>
+            <div class="crash-mult" id="crashMult">1.00×</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MINES VIEW -->
+    <section id="view-mines" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Мины 5×5</h2>
+            <p class="panel-sub">Ищи ⭐ звёзды и обходи 💣 бомбы. Чем больше мин, тем выше множитель!</p>
+          </div>
+          <div style="font-family:var(--mono);font-weight:800;font-size:15px;color:var(--star);" id="minesMultInfo">Множитель: 1.00×</div>
+        </div>
+        <div class="mines-layout">
+          <div class="panel" style="background:var(--bg-2);">
+            <div class="field">
+              <span>Ставка (⭐)</span>
+              <input type="number" id="minesBet" class="input" min="10" value="100" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-mb="50">50</button>
+                <button class="btn btn-xs" data-mb="200">200</button>
+                <button class="btn btn-xs" data-mb="500">500</button>
+                <button class="btn btn-xs" data-mb="half">½</button>
+                <button class="btn btn-xs" data-mb="all">ВСЁ</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Количество мин (1–24)</span>
+              <input type="number" id="minesCount" class="input" min="1" max="24" value="5" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-mc="3">3</button>
+                <button class="btn btn-xs" data-mc="5">5</button>
+                <button class="btn btn-xs" data-mc="10">10</button>
+                <button class="btn btn-xs" data-mc="15">15</button>
+                <button class="btn btn-xs" data-mc="20">20</button>
+              </div>
+            </div>
+            <button class="btn btn-gold" id="btnMinesStart">🎮 Начать игру</button>
+            <button class="btn btn-green hidden" id="btnMinesCashout">💰 Забрать</button>
+            <div class="panel-sub" id="minesStatus">Выбери ставку и число мин!</div>
+          </div>
+          <div class="mines-grid" id="minesGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTRACTS / CRAFT VIEW -->
+    <section id="view-contracts" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>⚗️ Контракт / Крафт подарков (как в TG 2026)</h2>
+            <p class="panel-sub">Загрузи от 3 до 10 подарков из инвентаря и скрафти новый случайный подарок (возможен джекпот до ×3.5!).</p>
+          </div>
+          <div class="toolbar">
+            <span style="font-family:var(--mono);font-size:12.5px;">Выбрано: <b id="ctCount">0/10</b> • Сумма: <b id="ctSum" style="color:var(--star)">0 ⭐</b></span>
+            <button class="btn btn-sm" id="btnCtClear">Очистить</button>
+            <button class="btn btn-primary" id="btnCtCraft" disabled>⚗️ Скрафтить</button>
+          </div>
+        </div>
+        <div id="ctRangeInfo" class="panel-sub" style="font-family:var(--mono);"></div>
+        <div class="gift-grid" id="ctInvGrid" style="max-height:520px;overflow-y:auto;"></div>
+      </div>
+    </section>
+
+    <!-- INVENTORY VIEW -->
+    <section id="view-inventory" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Твой инвентарь подарков</h2>
+            <p class="panel-sub" id="invSummary">0 шт. • Общая стоимость: 0 ⭐ (0.00 TON)</p>
+          </div>
+          <div class="toolbar">
+            <select id="invFilterRar" class="select">
+              <option value="all">Все редкости</option>
+              <option value="common">Common</option>
+              <option value="uncommon">Uncommon</option>
+              <option value="rare">Rare</option>
+              <option value="epic">Epic</option>
+              <option value="legendary">Legendary</option>
+              <option value="mythic">Mythic</option>
+            </select>
+            <select id="invSort" class="select">
+              <option value="priceDesc">Сначала дорогие</option>
+              <option value="priceAsc">Сначала дешёвые</option>
+              <option value="newest">Сначала новые</option>
+              <option value="mintAsc">Младший номер (#)</option>
+            </select>
+            <button class="btn btn-sm" id="btnSellDupes">Продать дубликаты</button>
+            <button class="btn btn-danger btn-sm" id="btnSellAll">Продать все (кроме 🔒)</button>
+          </div>
+        </div>
+        <div class="gift-grid" id="invGrid"></div>
+      </div>
+    </section>
+
+    <!-- CODEX VIEW (ALL 163 TELEGRAM GIFTS) -->
+    <section id="view-codex" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Полный каталог ВСЕХ подарков Telegram</h2>
+            <p class="panel-sub" id="codexProgressText">Открыто: 0 / 163 (0.0%)</p>
+          </div>
+          <div style="width:220px;">
+            <div class="progress-bar"><div class="progress-fill" id="codexBar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="codexSearch" class="input" placeholder="Поиск (Pepe, Durov, Cake...)" style="min-width:210px;" />
+          <select id="codexType" class="select">
+            <option value="all">Все типы (163)</option>
+            <option value="nft">Коллекционные NFT (123)</option>
+            <option value="limited">Лимитированные (29)</option>
+            <option value="regular">Обычные (11)</option>
+          </select>
+          <select id="codexRar" class="select">
+            <option value="all">Все редкости</option>
+            <option value="mythic">Mythic</option>
+            <option value="legendary">Legendary</option>
+            <option value="epic">Epic</option>
+            <option value="rare">Rare</option>
+            <option value="uncommon">Uncommon</option>
+            <option value="common">Common</option>
+          </select>
+          <select id="codexOwned" class="select">
+            <option value="all">Все</option>
+            <option value="owned">Только открытые</option>
+            <option value="missing">Ещё не выбитые</option>
+          </select>
+          <select id="codexSort" class="select">
+            <option value="priceDesc">По цене (↓)</option>
+            <option value="issuedAsc">Самые редкие (тираж ↑)</option>
+            <option value="nameAsc">По алфавиту</option>
+          </select>
+        </div>
+        <div class="gift-grid" id="codexGrid"></div>
+      </div>
+    </section>
+
+    <!-- PROFILE & SAVES VIEW -->
+    <section id="view-profile" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Обменник Stars ↔ TON и статистика</h2>
+            <p class="panel-sub">Курс симулятора: 1 TON = 180 ⭐ (без комиссии)</p>
+          </div>
+          <div class="toolbar">
+            <input type="number" id="swapAmount" class="input" style="width:120px;" min="1" value="180" />
+            <button class="btn btn-sm" id="btnSwapToTon">⭐ → 💎 TON</button>
+            <button class="btn btn-sm" id="btnSwapToStars">💎 TON → ⭐</button>
+          </div>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>💾 Сейвы (автосохранение + 3 слота + экспорт/импорт)</h2>
+            <p class="panel-sub">Всё сохраняется автоматически в localStorage. Можно скачать .json или скопировать код сейва.</p>
+          </div>
+          <div class="toolbar">
+            <button class="btn btn-sm" id="btnExportSave">⬇️ Скачать .json</button>
+            <button class="btn btn-sm" id="btnImportSaveFile">⬆️ Загрузить .json</button>
+            <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+            <button class="btn btn-sm" id="btnCopySaveCode">📋 Копировать код</button>
+            <button class="btn btn-sm" id="btnPasteSaveCode">📥 Вставить код</button>
+            <button class="btn btn-danger btn-sm" id="btnHardReset">🗑️ Сбросить слот</button>
+          </div>
+        </div>
+        <div class="slots-grid" id="slotsGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🏆 Достижения</h2>
+          <span class="panel-sub" id="achSummary">0 / 12</span>
+        </div>
+        <div class="ach-grid" id="achGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-note">
+    ⚠️ Виртуальный симулятор — реальные деньги, ставки и криптокошельки не используются.<br>
+    Каталог всех 163 подарков Telegram: открытый датасет <a href="https://gift-club.github.io/telegram-gifts-dataset/" target="_blank" rel="noopener">Gift Club Telegram Gifts & Stars Dataset (CC BY 4.0)</a>, срез 11/2026. Цены в симуляторе ориентировочные (игровые).
+  </footer>
+
+  <!-- MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal" id="modalBox">
+      <div class="panel-head">
+        <h2 id="modalTitle">Результат</h2>
+        <button class="btn btn-xs" id="btnCloseModal">✕</button>
+      </div>
+      <div id="modalBody"></div>
+      <div id="modalActions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <div class="toast-box" id="toastBox"></div>
+
+  <script src="catalog.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>

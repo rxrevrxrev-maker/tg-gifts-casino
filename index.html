@@ -1,0 +1,2459 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GiftDrop — Симулятор казино подарков и NFT Telegram</title>
+  <style>
+:root {
+  --bg: #080c14;
+  --bg-2: #0d1422;
+  --card: #121b2d;
+  --card-2: #17233a;
+  --border: #23334f;
+  --border-hi: #3a5580;
+  --text: #eef4ff;
+  --muted: #8ea3c2;
+  --dim: #5f7596;
+  --tg: #2aabee;
+  --star: #fbbf24;
+  --ton: #38bdf8;
+  --green: #22c55e;
+  --red: #fb7185;
+  --purple: #a855f7;
+  --pink: #f472b6;
+  --r-common: #94a3b8;
+  --r-uncommon: #4ade80;
+  --r-rare: #38bdf8;
+  --r-epic: #c084fc;
+  --r-legendary: #fbbf24;
+  --r-mythic: #fb7185;
+  --mono: 'Cascadia Mono', 'JetBrains Mono', Consolas, monospace;
+  --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --rad: 14px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: radial-gradient(circle at 18% -10%, #17294b 0%, var(--bg) 52%),
+              radial-gradient(circle at 85% 10%, #2a1740 0%, transparent 45%);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 1.45;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+#confettiCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 200;
+}
+
+.hidden { display: none !important; }
+
+/* TOP HEADER */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 18px;
+  background: rgba(9, 14, 24, 0.90);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.logo {
+  width: 38px; height: 38px; border-radius: 12px;
+  background: linear-gradient(135deg, var(--tg), #6366f1);
+  display: grid; place-items: center; font-size: 20px;
+  box-shadow: 0 4px 16px rgba(42, 171, 238, 0.35);
+}
+.brand-title { font-weight: 800; font-size: 16px; letter-spacing: 0.2px; }
+.brand-title span { color: var(--star); }
+.brand-sub { font-size: 11px; color: var(--muted); }
+
+.balances { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.bal-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 99px; padding: 5px 12px;
+  font-family: var(--mono); font-weight: 700; font-size: 13px;
+}
+.bal-pill.star { border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+.bal-pill.ton { border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+.bal-pill.lvl { border-color: rgba(168, 85, 247, 0.45); color: #e9d5ff; font-size: 11.5px; }
+.hdr-btn {
+  background: var(--card-2); border: 1px solid var(--border-hi);
+  color: var(--text); border-radius: 9px; padding: 6px 11px;
+  cursor: pointer; font-size: 12px; font-weight: 600; transition: 0.15s;
+}
+.hdr-btn:hover { border-color: var(--tg); transform: translateY(-1px); }
+.hdr-btn.gold { background: linear-gradient(135deg, rgba(251,191,36,0.22), rgba(245,158,11,0.14)); border-color: rgba(251,191,36,0.55); color: #fde68a; }
+.hdr-btn.green { background: rgba(34,197,94,0.16); border-color: rgba(34,197,94,0.5); color: #86efac; }
+
+/* NAV TABS */
+.nav {
+  display: flex; gap: 6px; padding: 8px 18px;
+  background: rgba(13, 20, 34, 0.88);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.nav-btn {
+  border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-weight: 600; font-size: 12.5px;
+  padding: 7px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  transition: 0.15s; display: inline-flex; align-items: center; gap: 6px;
+}
+.nav-btn:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+.nav-btn.active {
+  background: rgba(42, 171, 238, 0.16);
+  border-color: rgba(42, 171, 238, 0.55);
+  color: #e0f2fe;
+}
+.nav-badge {
+  background: rgba(251, 191, 36, 0.22); color: #fde68a;
+  font-family: var(--mono); font-size: 10.5px;
+  padding: 1px 6px; border-radius: 99px;
+}
+
+/* CONTAINER & VIEWS */
+.wrap { max-width: 1400px; margin: 0 auto; padding: 16px 18px 60px; }
+.view { display: none; flex-direction: column; gap: 16px; }
+.view.active { display: flex; }
+
+.panel {
+  background: linear-gradient(170deg, rgba(19, 29, 48, 0.94), rgba(12, 19, 32, 0.95));
+  border: 1px solid var(--border);
+  border-radius: var(--rad);
+  padding: 16px;
+  display: flex; flex-direction: column; gap: 12px;
+}
+.panel-head {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+}
+.panel-head h2 { font-size: 16px; font-weight: 800; }
+.panel-sub { font-size: 12px; color: var(--muted); }
+
+/* BUTTONS */
+.btn {
+  border: 1px solid var(--border-hi);
+  background: var(--card-2); color: var(--text);
+  border-radius: 10px; padding: 8px 16px;
+  font-weight: 700; font-size: 13px; cursor: pointer;
+  transition: 0.15s; white-space: nowrap;
+}
+.btn:hover:not(:disabled) { transform: translateY(-1px); border-color: var(--tg); }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary {
+  background: linear-gradient(135deg, #2aabee, #4f46e5);
+  border-color: rgba(125, 211, 252, 0.5);
+  color: #fff; box-shadow: 0 6px 20px rgba(42, 171, 238, 0.28);
+}
+.btn-gold {
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  border-color: #fde68a; color: #161002;
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.25);
+}
+.btn-green {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+  border-color: #86efac; color: #041509;
+}
+.btn-danger {
+  background: rgba(251, 113, 133, 0.16);
+  border-color: rgba(251, 113, 133, 0.55); color: #fecdd3;
+}
+.btn-sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+.btn-xs { padding: 3px 7px; font-size: 10.5px; border-radius: 6px; }
+
+.segmented {
+  display: inline-flex; background: var(--bg-2);
+  border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px;
+}
+.seg {
+  background: transparent; border: none; color: var(--muted);
+  padding: 5px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.seg.active { background: rgba(42, 171, 238, 0.22); color: #e0f2fe; }
+
+/* RARITY COLORS */
+.rar-common { --rc: var(--r-common); }
+.rar-uncommon { --rc: var(--r-uncommon); }
+.rar-rare { --rc: var(--r-rare); }
+.rar-epic { --rc: var(--r-epic); }
+.rar-legendary { --rc: var(--r-legendary); }
+.rar-mythic { --rc: var(--r-mythic); }
+
+.rar-pill {
+  font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
+  padding: 2px 6px; border-radius: 99px;
+  color: var(--rc);
+  background: color-mix(in srgb, var(--rc) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+}
+
+/* CASE GRID */
+.cases-grid {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
+}
+.case-card {
+  position: relative;
+  background: linear-gradient(155deg, rgba(24, 36, 58, 0.96), rgba(14, 21, 36, 0.96));
+  border: 1px solid var(--border);
+  border-radius: 14px; padding: 14px;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  cursor: pointer; transition: 0.18s; overflow: hidden; text-align: center;
+}
+.case-card::before {
+  content: ''; position: absolute; inset: 0; opacity: 0.18; pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, var(--accent, var(--tg)), transparent 65%);
+}
+.case-card:hover { transform: translateY(-3px); border-color: var(--accent, var(--tg)); }
+.case-card.active {
+  border-color: var(--accent, var(--tg));
+  box-shadow: 0 0 0 1px var(--accent, var(--tg)), 0 10px 30px rgba(0,0,0,0.45);
+}
+.case-icon { font-size: 40px; filter: drop-shadow(0 6px 14px rgba(0,0,0,0.5)); }
+.case-name { font-weight: 800; font-size: 14px; }
+.case-desc { font-size: 11px; color: var(--muted); min-height: 30px; }
+.case-price {
+  font-family: var(--mono); font-weight: 800; font-size: 13.5px; color: var(--star);
+  background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 99px; padding: 3px 11px;
+}
+
+/* ROULETTE */
+.roulette-stack { display: flex; flex-direction: column; gap: 10px; }
+.roulette-box {
+  position: relative;
+  height: 142px;
+  background: #070b13;
+  border: 1px solid var(--border-hi);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: inset 0 0 40px rgba(0,0,0,0.75);
+}
+.roulette-box::before, .roulette-box::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 70px; z-index: 4; pointer-events: none;
+}
+.roulette-box::before { left: 0; background: linear-gradient(90deg, #070b13, transparent); }
+.roulette-box::after { right: 0; background: linear-gradient(-90deg, #070b13, transparent); }
+.roulette-needle {
+  position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+  width: 3px; background: var(--star); z-index: 5;
+  box-shadow: 0 0 14px rgba(251, 191, 36, 0.9);
+}
+.roulette-needle::before, .roulette-needle::after {
+  content: ''; position: absolute; left: 50%; transform: translateX(-50%);
+  border-left: 8px solid transparent; border-right: 8px solid transparent;
+}
+.roulette-needle::before { top: 0; border-top: 10px solid var(--star); }
+.roulette-needle::after { bottom: 0; border-bottom: 10px solid var(--star); }
+
+.roulette-track {
+  display: flex; align-items: center; gap: 8px;
+  height: 100%; padding: 0 12px;
+  will-change: transform;
+}
+.r-item {
+  flex: 0 0 116px; height: 118px;
+  border-radius: 11px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--rc) 24%, #10192b), #0b1220);
+  border: 1px solid color-mix(in srgb, var(--rc) 55%, transparent);
+  border-bottom: 3px solid var(--rc);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; padding: 6px; text-align: center;
+}
+.r-item .em { font-size: 36px; line-height: 1.05; }
+.r-item .nm { font-size: 10.5px; font-weight: 700; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.r-item .pr { font-family: var(--mono); font-size: 10px; color: var(--star); }
+
+.spin-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap;
+}
+.odds-strip { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--mono); font-size: 11px; }
+.odds-chip {
+  padding: 2px 8px; border-radius: 99px;
+  color: var(--rc); border: 1px solid color-mix(in srgb, var(--rc) 45%, transparent);
+  background: color-mix(in srgb, var(--rc) 12%, transparent);
+}
+
+/* GIFT CARDS */
+.gift-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 11px;
+}
+.gift-card {
+  position: relative;
+  border-radius: 14px; padding: 11px;
+  background: linear-gradient(160deg, var(--bd, #1a2844), #0b111e 72%);
+  border: 1px solid color-mix(in srgb, var(--rc) 50%, var(--border));
+  display: flex; flex-direction: column; gap: 6px;
+  transition: 0.16s; overflow: hidden; cursor: pointer;
+}
+.gift-card:hover { transform: translateY(-2px); border-color: var(--rc); }
+.gift-card.selected { box-shadow: 0 0 0 2px var(--tg), 0 8px 24px rgba(42,171,238,0.28); }
+.gift-card.locked-out { opacity: 0.42; filter: grayscale(0.85); }
+.gift-card.rar-mythic {
+  box-shadow: 0 0 18px rgba(251, 113, 133, 0.25);
+  border-color: rgba(251, 113, 133, 0.72);
+}
+.gift-art {
+  position: relative; height: 86px; border-radius: 10px;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--rc) 32%, transparent), rgba(8, 12, 22, 0.4));
+  display: grid; place-items: center; overflow: hidden;
+}
+.gift-art .em { font-size: 46px; filter: drop-shadow(0 6px 12px rgba(0,0,0,0.45)); z-index: 2; }
+.gift-art .sym {
+  position: absolute; opacity: 0.16; font-size: 20px; z-index: 1;
+}
+.sym.s1 { top: 6px; left: 8px; } .sym.s2 { bottom: 6px; right: 8px; } .sym.s3 { top: 8px; right: 10px; }
+.gift-mint {
+  position: absolute; top: 5px; left: 6px;
+  font-family: var(--mono); font-size: 9.5px; font-weight: 700;
+  background: rgba(8, 12, 22, 0.78); color: #e0f2fe;
+  padding: 1px 5px; border-radius: 5px; z-index: 3;
+}
+.gift-pin {
+  position: absolute; top: 5px; right: 6px;
+  font-size: 11px; z-index: 3;
+  background: rgba(8, 12, 22, 0.78); border-radius: 5px; padding: 1px 4px;
+}
+.gift-name { font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gift-traits { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gift-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; margin-top: auto; }
+.gift-price { font-family: var(--mono); font-weight: 800; font-size: 12px; color: var(--star); }
+.gift-actions { display: flex; gap: 4px; margin-top: 2px; }
+.gift-actions button { flex: 1; }
+
+.type-badge {
+  font-size: 9px; font-weight: 800; padding: 1px 5px; border-radius: 4px;
+  background: rgba(42, 171, 238, 0.2); color: #7dd3fc; text-transform: uppercase;
+}
+.type-badge.nft { background: rgba(168, 85, 247, 0.25); color: #d8b4fe; }
+.type-badge.limited { background: rgba(251, 191, 36, 0.18); color: #fde68a; }
+
+/* UPGRADER */
+.upgrader-grid { display: grid; grid-template-columns: 1fr 290px 1fr; gap: 16px; align-items: center; }
+.upg-slot {
+  background: var(--bg-2); border: 1px dashed var(--border-hi);
+  border-radius: 14px; padding: 14px; min-height: 220px;
+  display: flex; flex-direction: column; gap: 8px; justify-content: space-between;
+}
+.upg-wheel-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.upg-wheel-wrap canvas { width: 250px; height: 250px; }
+
+/* CRASH */
+.crash-grid { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 14px; }
+.crash-canvas-wrap {
+  position: relative; height: 340px;
+  background: radial-gradient(circle at 20% 80%, #142646, #070b14);
+  border: 1px solid var(--border-hi); border-radius: 14px; overflow: hidden;
+}
+.crash-canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+.crash-mult {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -55%);
+  font-family: var(--mono); font-size: 52px; font-weight: 900;
+  text-shadow: 0 6px 30px rgba(0,0,0,0.7); pointer-events: none;
+}
+.crash-mult.boom { color: var(--red); }
+.crash-mult.win { color: var(--green); }
+.history-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.h-chip {
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  padding: 2px 8px; border-radius: 99px;
+  background: var(--card-2); border: 1px solid var(--border);
+}
+.h-chip.hi { color: #86efac; border-color: rgba(34,197,94,0.45); }
+.h-chip.mega { color: #fde68a; border-color: rgba(251,191,36,0.55); }
+.h-chip.low { color: #fda4af; border-color: rgba(251,113,133,0.45); }
+
+/* MINES */
+.mines-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 16px; }
+.mines-grid {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 74px));
+  gap: 8px; justify-content: center; padding: 12px 0;
+}
+.mine-cell {
+  aspect-ratio: 1; border-radius: 12px;
+  border: 1px solid var(--border-hi);
+  background: linear-gradient(155deg, #1b2a47, #10192b);
+  font-size: 26px; cursor: pointer; display: grid; place-items: center;
+  transition: 0.14s;
+}
+.mine-cell:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--tg); }
+.mine-cell.safe { background: linear-gradient(155deg, #14532d, #0f3920); border-color: #22c55e; }
+.mine-cell.boom { background: linear-gradient(155deg, #7f1d1d, #450a0a); border-color: #fb7185; }
+.mine-cell.dim { opacity: 0.48; }
+
+/* FORMS & FILTERS */
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.input, .select {
+  background: var(--bg-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 9px;
+  padding: 7px 10px; font-size: 12.5px; outline: none;
+}
+.input:focus, .select:focus { border-color: var(--tg); }
+.field { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; color: var(--muted); }
+.quick-bets { display: flex; gap: 5px; flex-wrap: wrap; }
+
+/* STATS & ACHIEVEMENTS & SAVES */
+.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.stat-box {
+  background: var(--bg-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 11px 13px;
+}
+.stat-box .k { font-size: 11px; color: var(--muted); }
+.stat-box .v { font-family: var(--mono); font-size: 18px; font-weight: 800; margin-top: 2px; }
+
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ach-card {
+  background: var(--bg-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 12px; display: flex; gap: 10px; align-items: center;
+  opacity: 0.55;
+}
+.ach-card.done { opacity: 1; border-color: rgba(251, 191, 36, 0.55); background: rgba(251, 191, 36, 0.08); }
+.ach-card .ic { font-size: 26px; }
+.ach-card .t { font-weight: 700; font-size: 12.5px; }
+.ach-card .d { font-size: 11px; color: var(--muted); }
+
+.slots-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.slot-card {
+  background: var(--bg-2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.slot-card.active { border-color: var(--tg); box-shadow: 0 0 0 1px var(--tg); }
+
+.progress-bar {
+  height: 8px; border-radius: 99px; background: var(--bg-2);
+  border: 1px solid var(--border); overflow: hidden;
+}
+.progress-fill { height: 100%; background: linear-gradient(90deg, var(--tg), var(--purple), var(--star)); transition: width 0.3s; }
+
+/* MODAL & TOAST */
+.modal-backdrop {
+  position: fixed; inset: 0; background: rgba(4, 7, 13, 0.78);
+  backdrop-filter: blur(6px); z-index: 120;
+  display: grid; place-items: center; padding: 16px;
+}
+.modal {
+  background: var(--card); border: 1px solid var(--border-hi);
+  border-radius: 18px; padding: 20px; width: min(560px, 100%);
+  max-height: 90vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 14px;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.65);
+}
+.modal-wins { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.toast-box {
+  position: fixed; bottom: 18px; right: 18px; z-index: 180;
+  display: flex; flex-direction: column; gap: 7px; pointer-events: none;
+}
+.toast {
+  background: rgba(16, 25, 42, 0.96); border: 1px solid var(--border-hi);
+  color: var(--text); padding: 9px 14px; border-radius: 10px;
+  font-size: 12.5px; font-weight: 600; box-shadow: 0 10px 28px rgba(0,0,0,0.5);
+  animation: slideUp 0.2s ease;
+}
+@keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+.footer-note {
+  text-align: center; font-size: 11px; color: var(--dim); padding: 20px 16px 10px;
+}
+.footer-note a { color: var(--tg); text-decoration: none; }
+
+@media (max-width: 1080px) {
+  .cases-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .upgrader-grid, .crash-grid, .mines-layout { grid-template-columns: 1fr; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .slots-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 600px) {
+  .cases-grid { grid-template-columns: 1fr; }
+  .gift-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .crash-mult { font-size: 38px; }
+}
+
+</style>
+</head>
+<body>
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">🎁</div>
+      <div>
+        <div class="brand-title">GiftDrop <span>TG Casino</span></div>
+        <div class="brand-sub" id="brandSub">Все 163 подарка Telegram • Виртуальный симулятор</div>
+      </div>
+    </div>
+
+    <div class="balances">
+      <div class="bal-pill lvl" id="lvlPill" title="Уровень и опыт">LVL 1 • 0 XP</div>
+      <div class="bal-pill star" title="Виртуальные Звёзды Telegram">⭐ <span id="balStars">2 500</span></div>
+      <div class="bal-pill ton" title="Виртуальный TON (1 TON = 180 ⭐)">💎 <span id="balTon">0.00</span></div>
+      <button class="hdr-btn gold" id="btnDaily" title="Ежедневный бонус">🎁 Бонус</button>
+      <button class="hdr-btn green" id="btnFaucet" title="Бесплатные виртуальные звёзды если мало баланса">+Звёзды</button>
+      <button class="hdr-btn" id="btnSound" title="Звуковые эффекты">🔊</button>
+    </div>
+  </header>
+
+  <!-- NAV -->
+  <nav class="nav" role="tablist">
+    <button class="nav-btn active" data-view="cases">🎰 Кейсы</button>
+    <button class="nav-btn" data-view="upgrader">⬆️ Апгрейд</button>
+    <button class="nav-btn" data-view="crash">🚀 Краш</button>
+    <button class="nav-btn" data-view="mines">💣 Мины</button>
+    <button class="nav-btn" data-view="contracts">⚗️ Крафт</button>
+    <button class="nav-btn" data-view="inventory">🎒 Инвентарь <span class="nav-badge" id="invCount">0</span></button>
+    <button class="nav-btn" data-view="codex">📖 Все подарки <span class="nav-badge" id="codexCount">0/163</span></button>
+    <button class="nav-btn" data-view="profile">💾 Профиль и сейвы</button>
+  </nav>
+
+  <main class="wrap">
+    <!-- CASES VIEW -->
+    <section id="view-cases" class="view active">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Кейсы подарков и NFT Telegram</h2>
+            <p class="panel-sub">Выбирай кейс — все 123 коллекционные NFT-коллекции, 29 лимиток и 11 обычных подарков в дропе!</p>
+          </div>
+          <div class="toolbar">
+            <span class="panel-sub">Открыть сразу:</span>
+            <div class="segmented" id="multiOpenSeg">
+              <button class="seg active" data-n="1">×1</button>
+              <button class="seg" data-n="3">×3</button>
+              <button class="seg" data-n="5">×5</button>
+            </div>
+            <label style="display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;">
+              <input type="checkbox" id="chkFastOpen" /> Быстро
+            </label>
+          </div>
+        </div>
+        <div class="cases-grid" id="casesGrid"></div>
+      </div>
+
+      <div class="panel" id="activeCasePanel">
+        <div class="panel-head">
+          <div>
+            <h2 id="activeCaseTitle">Стартовый кейс</h2>
+            <p class="panel-sub" id="activeCaseDesc"></p>
+          </div>
+          <div class="odds-strip" id="activeCaseOdds"></div>
+        </div>
+
+        <div class="roulette-stack" id="rouletteStack"></div>
+
+        <div class="spin-bar">
+          <div class="panel-sub" id="activeCaseInfo">Выберите кейс и крутите рулетку!</div>
+          <button class="btn btn-gold" id="btnOpenCase">🎰 Крутить за 50 ⭐</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Содержимое выбранного кейса</h2>
+          <span class="panel-sub" id="caseContentsCount"></span>
+        </div>
+        <div class="gift-grid" id="caseContentsGrid"></div>
+      </div>
+    </section>
+
+    <!-- UPGRADER VIEW -->
+    <section id="view-upgrader" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Апгрейдер подарков</h2>
+            <p class="panel-sub">Поставь подарок(и) из инвентаря и/или ⭐ звёзды, выбери цель и поймай зелёный сектор! (RTP ≈ 94%)</p>
+          </div>
+        </div>
+
+        <div class="upgrader-grid">
+          <div class="upg-slot">
+            <div>
+              <strong>Твоя ставка</strong>
+              <div class="panel-sub">Выбери подарок из списка ниже</div>
+            </div>
+            <div id="upgStakePreview" style="text-align:center;color:var(--muted);padding:12px 0;">Подарок не выбран</div>
+            <div class="field">
+              <span>Добавить ⭐ к ставке:</span>
+              <div style="display:flex;gap:6px;">
+                <input type="number" id="upgExtraStars" class="input" style="flex:1;" min="0" value="0" />
+                <button class="btn btn-sm" id="btnUpgMaxStars">Макс</button>
+              </div>
+            </div>
+            <div class="panel-sub" style="font-family:var(--mono);">Сумма: <b id="upgStakeTotal" style="color:var(--star)">0 ⭐</b></div>
+          </div>
+
+          <div class="upg-wheel-wrap">
+            <canvas id="upgCanvas" width="260" height="260"></canvas>
+            <div style="font-family:var(--mono);font-size:16px;font-weight:800;">Шанс: <span id="upgChance" style="color:var(--green)">0.0%</span></div>
+            <div id="upgResultTxt" class="panel-sub" style="min-height:18px;font-weight:700;"></div>
+            <button class="btn btn-primary" id="btnSpinUpgrade" disabled>⬆️ Апгрейднуть</button>
+          </div>
+
+          <div class="upg-slot">
+            <div>
+              <strong>Целевой подарок</strong>
+              <div class="panel-sub">Выбери любой подарок из 163 подарков TG</div>
+            </div>
+            <div id="upgTargetPreview" style="text-align:center;color:var(--muted);padding:12px 0;">Цель не выбрана</div>
+            <div class="field">
+              <span>Быстрый выбор множителя:</span>
+              <div class="quick-bets" id="upgQuickMults">
+                <button class="btn btn-xs" data-m="1.5">×1.5</button>
+                <button class="btn btn-xs" data-m="2">×2</button>
+                <button class="btn btn-xs" data-m="3">×3</button>
+                <button class="btn btn-xs" data-m="5">×5</button>
+                <button class="btn btn-xs" data-m="10">×10</button>
+              </div>
+            </div>
+            <div class="panel-sub" style="font-family:var(--mono);">Цель: <b id="upgTargetVal" style="color:var(--star)">0 ⭐</b></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="upgrader-pickers" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;">
+        <div class="panel">
+          <div class="panel-head"><h2>Твой инвентарь (клик — выбрать ставку)</h2></div>
+          <div class="gift-grid" id="upgInvPicker" style="max-height:380px;overflow-y:auto;"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Цели (все подарки TG)</h2>
+            <input type="text" id="upgSearch" class="input" placeholder="Поиск цели..." style="width:160px;" />
+          </div>
+          <div class="gift-grid" id="upgTargetPicker" style="max-height:380px;overflow-y:auto;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CRASH VIEW -->
+    <section id="view-crash" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Краш — Ракета Telegram</h2>
+            <p class="panel-sub">Успей забрать выигрыш до взрыва ракеты! История последних раундов справа.</p>
+          </div>
+          <div class="history-chips" id="crashHistory"></div>
+        </div>
+
+        <div class="crash-grid">
+          <div class="panel" style="background:var(--bg-2);">
+            <div class="field">
+              <span>Ставка (⭐ звёзды)</span>
+              <input type="number" id="crashBet" class="input" min="10" value="100" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-cb="50">50</button>
+                <button class="btn btn-xs" data-cb="200">200</button>
+                <button class="btn btn-xs" data-cb="500">500</button>
+                <button class="btn btn-xs" data-cb="half">½</button>
+                <button class="btn btn-xs" data-cb="all">ВСЁ</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Авто-вывод (0 = вручную)</span>
+              <input type="number" id="crashAuto" class="input" step="0.1" min="0" value="2.0" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-ca="1.5">1.5×</button>
+                <button class="btn btn-xs" data-ca="2.0">2×</button>
+                <button class="btn btn-xs" data-ca="3.0">3×</button>
+                <button class="btn btn-xs" data-ca="5.0">5×</button>
+                <button class="btn btn-xs" data-ca="10">10×</button>
+              </div>
+            </div>
+            <button class="btn btn-gold" id="btnCrashStart">🚀 Старт раунда</button>
+            <button class="btn btn-green hidden" id="btnCrashCashout">💰 Забрать</button>
+            <div class="panel-sub" id="crashStatus">Сделай ставку и запускай ракету!</div>
+          </div>
+
+          <div class="crash-canvas-wrap">
+            <canvas id="crashCanvas"></canvas>
+            <div class="crash-mult" id="crashMult">1.00×</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MINES VIEW -->
+    <section id="view-mines" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Мины 5×5</h2>
+            <p class="panel-sub">Ищи ⭐ звёзды и обходи 💣 бомбы. Чем больше мин, тем выше множитель!</p>
+          </div>
+          <div style="font-family:var(--mono);font-weight:800;font-size:15px;color:var(--star);" id="minesMultInfo">Множитель: 1.00×</div>
+        </div>
+        <div class="mines-layout">
+          <div class="panel" style="background:var(--bg-2);">
+            <div class="field">
+              <span>Ставка (⭐)</span>
+              <input type="number" id="minesBet" class="input" min="10" value="100" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-mb="50">50</button>
+                <button class="btn btn-xs" data-mb="200">200</button>
+                <button class="btn btn-xs" data-mb="500">500</button>
+                <button class="btn btn-xs" data-mb="half">½</button>
+                <button class="btn btn-xs" data-mb="all">ВСЁ</button>
+              </div>
+            </div>
+            <div class="field">
+              <span>Количество мин (1–24)</span>
+              <input type="number" id="minesCount" class="input" min="1" max="24" value="5" />
+              <div class="quick-bets">
+                <button class="btn btn-xs" data-mc="3">3</button>
+                <button class="btn btn-xs" data-mc="5">5</button>
+                <button class="btn btn-xs" data-mc="10">10</button>
+                <button class="btn btn-xs" data-mc="15">15</button>
+                <button class="btn btn-xs" data-mc="20">20</button>
+              </div>
+            </div>
+            <button class="btn btn-gold" id="btnMinesStart">🎮 Начать игру</button>
+            <button class="btn btn-green hidden" id="btnMinesCashout">💰 Забрать</button>
+            <div class="panel-sub" id="minesStatus">Выбери ставку и число мин!</div>
+          </div>
+          <div class="mines-grid" id="minesGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTRACTS / CRAFT VIEW -->
+    <section id="view-contracts" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>⚗️ Контракт / Крафт подарков (как в TG 2026)</h2>
+            <p class="panel-sub">Загрузи от 3 до 10 подарков из инвентаря и скрафти новый случайный подарок (возможен джекпот до ×3.5!).</p>
+          </div>
+          <div class="toolbar">
+            <span style="font-family:var(--mono);font-size:12.5px;">Выбрано: <b id="ctCount">0/10</b> • Сумма: <b id="ctSum" style="color:var(--star)">0 ⭐</b></span>
+            <button class="btn btn-sm" id="btnCtClear">Очистить</button>
+            <button class="btn btn-primary" id="btnCtCraft" disabled>⚗️ Скрафтить</button>
+          </div>
+        </div>
+        <div id="ctRangeInfo" class="panel-sub" style="font-family:var(--mono);"></div>
+        <div class="gift-grid" id="ctInvGrid" style="max-height:520px;overflow-y:auto;"></div>
+      </div>
+    </section>
+
+    <!-- INVENTORY VIEW -->
+    <section id="view-inventory" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Твой инвентарь подарков</h2>
+            <p class="panel-sub" id="invSummary">0 шт. • Общая стоимость: 0 ⭐ (0.00 TON)</p>
+          </div>
+          <div class="toolbar">
+            <select id="invFilterRar" class="select">
+              <option value="all">Все редкости</option>
+              <option value="common">Common</option>
+              <option value="uncommon">Uncommon</option>
+              <option value="rare">Rare</option>
+              <option value="epic">Epic</option>
+              <option value="legendary">Legendary</option>
+              <option value="mythic">Mythic</option>
+            </select>
+            <select id="invSort" class="select">
+              <option value="priceDesc">Сначала дорогие</option>
+              <option value="priceAsc">Сначала дешёвые</option>
+              <option value="newest">Сначала новые</option>
+              <option value="mintAsc">Младший номер (#)</option>
+            </select>
+            <button class="btn btn-sm" id="btnSellDupes">Продать дубликаты</button>
+            <button class="btn btn-danger btn-sm" id="btnSellAll">Продать все (кроме 🔒)</button>
+          </div>
+        </div>
+        <div class="gift-grid" id="invGrid"></div>
+      </div>
+    </section>
+
+    <!-- CODEX VIEW (ALL 163 TELEGRAM GIFTS) -->
+    <section id="view-codex" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Полный каталог ВСЕХ подарков Telegram</h2>
+            <p class="panel-sub" id="codexProgressText">Открыто: 0 / 163 (0.0%)</p>
+          </div>
+          <div style="width:220px;">
+            <div class="progress-bar"><div class="progress-fill" id="codexBar" style="width:0%"></div></div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="codexSearch" class="input" placeholder="Поиск (Pepe, Durov, Cake...)" style="min-width:210px;" />
+          <select id="codexType" class="select">
+            <option value="all">Все типы (163)</option>
+            <option value="nft">Коллекционные NFT (123)</option>
+            <option value="limited">Лимитированные (29)</option>
+            <option value="regular">Обычные (11)</option>
+          </select>
+          <select id="codexRar" class="select">
+            <option value="all">Все редкости</option>
+            <option value="mythic">Mythic</option>
+            <option value="legendary">Legendary</option>
+            <option value="epic">Epic</option>
+            <option value="rare">Rare</option>
+            <option value="uncommon">Uncommon</option>
+            <option value="common">Common</option>
+          </select>
+          <select id="codexOwned" class="select">
+            <option value="all">Все</option>
+            <option value="owned">Только открытые</option>
+            <option value="missing">Ещё не выбитые</option>
+          </select>
+          <select id="codexSort" class="select">
+            <option value="priceDesc">По цене (↓)</option>
+            <option value="issuedAsc">Самые редкие (тираж ↑)</option>
+            <option value="nameAsc">По алфавиту</option>
+          </select>
+        </div>
+        <div class="gift-grid" id="codexGrid"></div>
+      </div>
+    </section>
+
+    <!-- PROFILE & SAVES VIEW -->
+    <section id="view-profile" class="view">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>Обменник Stars ↔ TON и статистика</h2>
+            <p class="panel-sub">Курс симулятора: 1 TON = 180 ⭐ (без комиссии)</p>
+          </div>
+          <div class="toolbar">
+            <input type="number" id="swapAmount" class="input" style="width:120px;" min="1" value="180" />
+            <button class="btn btn-sm" id="btnSwapToTon">⭐ → 💎 TON</button>
+            <button class="btn btn-sm" id="btnSwapToStars">💎 TON → ⭐</button>
+          </div>
+        </div>
+        <div class="stats-grid" id="statsGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2>💾 Сейвы (автосохранение + 3 слота + экспорт/импорт)</h2>
+            <p class="panel-sub">Всё сохраняется автоматически в localStorage. Можно скачать .json или скопировать код сейва.</p>
+          </div>
+          <div class="toolbar">
+            <button class="btn btn-sm" id="btnExportSave">⬇️ Скачать .json</button>
+            <button class="btn btn-sm" id="btnImportSaveFile">⬆️ Загрузить .json</button>
+            <input type="file" id="importFileInput" accept=".json,application/json" class="hidden" />
+            <button class="btn btn-sm" id="btnCopySaveCode">📋 Копировать код</button>
+            <button class="btn btn-sm" id="btnPasteSaveCode">📥 Вставить код</button>
+            <button class="btn btn-danger btn-sm" id="btnHardReset">🗑️ Сбросить слот</button>
+          </div>
+        </div>
+        <div class="slots-grid" id="slotsGrid"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🏆 Достижения</h2>
+          <span class="panel-sub" id="achSummary">0 / 12</span>
+        </div>
+        <div class="ach-grid" id="achGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-note">
+    ⚠️ Виртуальный симулятор — реальные деньги, ставки и криптокошельки не используются.<br>
+    Каталог всех 163 подарков Telegram: открытый датасет <a href="https://gift-club.github.io/telegram-gifts-dataset/" target="_blank" rel="noopener">Gift Club Telegram Gifts & Stars Dataset (CC BY 4.0)</a>, срез 11/2026. Цены в симуляторе ориентировочные (игровые).
+  </footer>
+
+  <!-- MODAL -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal" id="modalBox">
+      <div class="panel-head">
+        <h2 id="modalTitle">Результат</h2>
+        <button class="btn btn-xs" id="btnCloseModal">✕</button>
+      </div>
+      <div id="modalBody"></div>
+      <div id="modalActions" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;"></div>
+    </div>
+  </div>
+
+  <div class="toast-box" id="toastBox"></div>
+
+  <script>
+/* Auto-generated from gift-club/telegram-gifts-dataset (CC BY 4.0) */
+window.TG_GIFTS_CATALOG = [{"id":"reg_5170145012310081615","slug":"loveheart","name":"Love Heart","emoji":"❤️","type":"regular","stars":15,"floor":15,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5170233102089322756","slug":"teddybear","name":"Teddy Bear","emoji":"🧸","type":"regular","stars":15,"floor":15,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5170250947678437525","slug":"giftbox","name":"Gift Box","emoji":"🎁","type":"regular","stars":25,"floor":25,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5168103777563050263","slug":"redrose","name":"Red Rose","emoji":"🌹","type":"regular","stars":25,"floor":25,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5170144170496491616","slug":"birthdaycake","name":"Birthday Cake","emoji":"🎂","type":"regular","stars":50,"floor":50,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5170314324215857265","slug":"bouquetofflowers","name":"Bouquet of Flowers","emoji":"💐","type":"regular","stars":50,"floor":50,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5170564780938756245","slug":"rocket","name":"Rocket","emoji":"🚀","type":"regular","stars":50,"floor":50,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_6028601630662853006","slug":"champagnebottle","name":"Champagne Bottle","emoji":"🍾","type":"regular","stars":50,"floor":50,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"reg_5168043875654172773","slug":"trophy","name":"Trophy","emoji":"🏆","type":"regular","stars":100,"floor":100,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"uncommon"},{"id":"reg_5170690322832818290","slug":"diamondring","name":"Diamond Ring","emoji":"💎","type":"regular","stars":100,"floor":100,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"uncommon"},{"id":"reg_5170521118301225164","slug":"gem","name":"Gem","emoji":"💎","type":"regular","stars":100,"floor":100,"issued":null,"supply":null,"drop":"regular","release":"2026-08-20","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"uncommon"},{"id":"nft_5782984811920491178","slug":"bdaycandle","name":"B-Day Candle","emoji":"🎂","type":"nft","stars":350,"floor":1390,"issued":25166,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/bdaycandle","rarity":"uncommon"},{"id":"nft_5782988952268964995","slug":"deskcalendar","name":"Desk Calendar","emoji":"📅","type":"nft","stars":150,"floor":1160,"issued":34926,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/deskcalendar","rarity":"uncommon"},{"id":"nft_5783075783622787539","slug":"homemadecake","name":"Homemade Cake","emoji":"🎂","type":"nft","stars":500,"floor":1180,"issued":33881,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/homemadecake","rarity":"uncommon"},{"id":"nft_5167939598143193218","slug":"sakuraflower","name":"Sakura Flower","emoji":"🌸","type":"nft","stars":25,"floor":2980,"issued":14670,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/sakuraflower","rarity":"rare"},{"id":"nft_5170594532177215681","slug":"lolpop","name":"Lol Pop","emoji":"🍭","type":"nft","stars":15,"floor":790,"issued":70024,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lolpop","rarity":"uncommon"},{"id":"nft_5821261908354794038","slug":"spyagaric","name":"Spy Agaric","emoji":"🍄","type":"nft","stars":15,"floor":1280,"issued":29447,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/spyagaric","rarity":"uncommon"},{"id":"nft_5821205665758053411","slug":"eternalcandle","name":"Eternal Candle","emoji":"🕯️","type":"nft","stars":25,"floor":3240,"issued":12914,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/eternalcandle","rarity":"rare"},{"id":"nft_5821384757304362229","slug":"witchhat","name":"Witch Hat","emoji":"🧙","type":"nft","stars":15,"floor":1230,"issued":31583,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/witchhat","rarity":"uncommon"},{"id":"nft_5837059369300132790","slug":"scaredcat","name":"Scared Cat","emoji":"🙀","type":"nft","stars":25,"floor":5400,"issued":14539,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/scaredcat","rarity":"epic"},{"id":"nft_5836780359634649414","slug":"voodoodoll","name":"Voodoo Doll","emoji":"🪆","type":"nft","stars":15,"floor":4900,"issued":11204,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/voodoodoll","rarity":"epic"},{"id":"nft_5837063436634161765","slug":"flyingbroom","name":"Flying Broom","emoji":"🧹","type":"nft","stars":15,"floor":7150,"issued":6899,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/flyingbroom","rarity":"epic"},{"id":"nft_5825480571261813595","slug":"evileye","name":"Evil Eye","emoji":"🧿","type":"nft","stars":15,"floor":2530,"issued":18922,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/evileye","rarity":"rare"},{"id":"nft_5825801628657124140","slug":"hexpot","name":"Hex Pot","emoji":"🍯","type":"nft","stars":15,"floor":2950,"issued":14965,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/hexpot","rarity":"rare"},{"id":"nft_5825895989088617224","slug":"hypnolollipop","name":"Hypno Lollipop","emoji":"🍭","type":"nft","stars":25,"floor":5650,"issued":9349,"supply":null,"drop":"autumn-2024","release":"2024","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/hypnolollipop","rarity":"epic"},{"id":"nft_5841336413697606412","slug":"crystalball","name":"Crystal Ball","emoji":"🔮","type":"nft","stars":15,"floor":6000,"issued":8627,"supply":null,"drop":"halloween-2024","release":"2024-10-29","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/crystalball","rarity":"epic"},{"id":"nft_5839038009193792264","slug":"skullflower","name":"Skull Flower","emoji":"🌺","type":"nft","stars":25,"floor":6925,"issued":7187,"supply":null,"drop":"halloween-2024","release":"2024-10-29","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/skullflower","rarity":"epic"},{"id":"nft_5841391256135008713","slug":"trappedheart","name":"Trapped Heart","emoji":"❤️","type":"nft","stars":25,"floor":5400,"issued":9908,"supply":null,"drop":"halloween-2024","release":"2024-10-29","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/trappedheart","rarity":"epic"},{"id":"nft_5841632504448025405","slug":"madpumpkin","name":"Mad Pumpkin","emoji":"🎃","type":"nft","stars":25,"floor":7200,"issued":6861,"supply":30000,"drop":"halloween-2024","release":"2024-10-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/madpumpkin","rarity":"epic"},{"id":"nft_5841689550203650524","slug":"sharptongue","name":"Sharp Tongue","emoji":"👅","type":"nft","stars":50,"floor":14525,"issued":3966,"supply":10000,"drop":"halloween-2024","release":"2024-10-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/sharptongue","rarity":"legendary"},{"id":"nft_5843762284240831056","slug":"iongem","name":"Ion Gem","emoji":"💠","type":"nft","stars":100,"floor":29350,"issued":2745,"supply":5000,"drop":"halloween-2024","release":"2024-10-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/iongem","rarity":"legendary"},{"id":"nft_5845776576658015084","slug":"kissedfrog","name":"Kissed Frog","emoji":"🐸","type":"nft","stars":15,"floor":6550,"issued":7743,"supply":15000,"drop":"halloween-2024","release":"2024-10-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/kissedfrog","rarity":"epic"},{"id":"nft_5846192273657692751","slug":"electricskull","name":"Electric Skull","emoji":"💀","type":"nft","stars":25,"floor":13125,"issued":4438,"supply":10000,"drop":"halloween-2024","release":"2024-10-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/electricskull","rarity":"epic"},{"id":"nft_5846226946928673709","slug":"magicpotion","name":"Magic Potion","emoji":"🧪","type":"nft","stars":50,"floor":17000,"issued":3331,"supply":5000,"drop":"halloween-2024","release":"2024-10-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/magicpotion","rarity":"legendary"},{"id":"nft_5857140566201991735","slug":"vintagecigar","name":"Vintage Cigar","emoji":"🚬","type":"nft","stars":100,"floor":5725,"issued":9187,"supply":50000,"drop":"autumn-2024-late","release":"2024-11-04","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/vintagecigar","rarity":"epic"},{"id":"nft_5859442703032386168","slug":"gemsignet","name":"Gem Signet","emoji":"💍","type":"nft","stars":500,"floor":31550,"issued":2213,"supply":10000,"drop":"autumn-2024-late","release":"2024-11-04","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/gemsignet","rarity":"legendary"},{"id":"nft_5856973938650776169","slug":"recordplayer","name":"Record Player","emoji":"📻","type":"nft","stars":50,"floor":8300,"issued":5701,"supply":100000,"drop":"autumn-2024-late","release":"2024-11-04","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/recordplayer","rarity":"epic"},{"id":"nft_5882252952218894938","slug":"berrybox","name":"Berry Box","emoji":"🫐","type":"nft","stars":50,"floor":5700,"issued":9253,"supply":100000,"drop":"autumn-2024-late","release":"2024-11-12","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/berrybox","rarity":"epic"},{"id":"nft_5882125812596999035","slug":"eternalrose","name":"Eternal Rose","emoji":"🌹","type":"nft","stars":100,"floor":8075,"issued":5918,"supply":50000,"drop":"autumn-2024-late","release":"2024-11-12","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/eternalrose","rarity":"epic"},{"id":"nft_5879737836550226478","slug":"minioscar","name":"Mini Oscar","emoji":"🏆","type":"nft","stars":500,"floor":42850,"issued":2199,"supply":10000,"drop":"autumn-2024-late","release":"2024-11-12","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/minioscar","rarity":"legendary"},{"id":"nft_5913517067138499193","slug":"perfumebottle","name":"Perfume Bottle","emoji":"🧴","type":"nft","stars":500,"floor":42850,"issued":2198,"supply":10000,"drop":"autumn-2024-late","release":"2024-11-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/perfumebottle","rarity":"legendary"},{"id":"nft_5915550639663874519","slug":"lovecandle","name":"Love Candle","emoji":"🕯️","type":"nft","stars":100,"floor":16550,"issued":3429,"supply":50000,"drop":"autumn-2024-late","release":"2024-11-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lovecandle","rarity":"legendary"},{"id":"nft_5915521180483191380","slug":"durovscap","name":"Durov's Cap","emoji":"🧢","type":"nft","stars":1000,"floor":44650,"issued":3292,"supply":5000,"drop":"autumn-2024-late","release":"2024-11-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/durovscap","rarity":"legendary"},{"id":"nft_5915733223018594841","slug":"hangingstar","name":"Hanging Star","emoji":"⭐","type":"nft","stars":50,"floor":6825,"issued":7337,"supply":100000,"drop":"autumn-2024-late","release":"2024-11-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/hangingstar","rarity":"epic"},{"id":"nft_5915502858152706668","slug":"jellybunny","name":"Jelly Bunny","emoji":"🐰","type":"nft","stars":25,"floor":3010,"issued":14472,"supply":200000,"drop":"autumn-2024-late","release":"2024-11-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/jellybunny","rarity":"rare"},{"id":"nft_5913442287462908725","slug":"spicedwine","name":"Spiced Wine","emoji":"🍷","type":"nft","stars":15,"floor":3260,"issued":12799,"supply":400000,"drop":"autumn-2024-late","release":"2024-11-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/spicedwine","rarity":"rare"},{"id":"nft_5936013938331222567","slug":"plushpepe","name":"Plush Pepe","emoji":"🐸","type":"nft","stars":2000,"floor":108700,"issued":2484,"supply":3000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/plushpepe","rarity":"mythic"},{"id":"nft_5933671725160989227","slug":"preciouspeach","name":"Precious Peach","emoji":"🍑","type":"nft","stars":1000,"floor":57800,"issued":2168,"supply":5000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/preciouspeach","rarity":"mythic"},{"id":"nft_5933629604416717361","slug":"astralshard","name":"Astral Shard","emoji":"✨","type":"nft","stars":500,"floor":28850,"issued":3011,"supply":10000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/astralshard","rarity":"legendary"},{"id":"nft_5933531623327795414","slug":"genielamp","name":"Genie Lamp","emoji":"🧞","type":"nft","stars":350,"floor":19900,"issued":2794,"supply":15000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/genielamp","rarity":"legendary"},{"id":"nft_5936085638515261992","slug":"signetring","name":"Signet Ring","emoji":"💍","type":"nft","stars":150,"floor":6775,"issued":7407,"supply":30000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/signetring","rarity":"epic"},{"id":"nft_5936043693864651359","slug":"swisswatch","name":"Swiss Watch","emoji":"⌚","type":"nft","stars":100,"floor":4925,"issued":11113,"supply":50000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/swisswatch","rarity":"epic"},{"id":"nft_5935936766358847989","slug":"bunnymuffin","name":"Bunny Muffin","emoji":"🧁","type":"nft","stars":50,"floor":7075,"issued":7007,"supply":100000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/bunnymuffin","rarity":"epic"},{"id":"nft_5936017773737018241","slug":"starnotepad","name":"Star Notepad","emoji":"📓","type":"nft","stars":25,"floor":5500,"issued":9659,"supply":200000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/starnotepad","rarity":"epic"},{"id":"nft_5933590374185435592","slug":"jesterhat","name":"Jester Hat","emoji":"🃏","type":"nft","stars":15,"floor":3090,"issued":13883,"supply":400000,"drop":"autumn-2024-late","release":"2024-11-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/jesterhat","rarity":"rare"},{"id":"nft_5981026247860290310","slug":"sleighbell","name":"Sleigh Bell","emoji":"🔔","type":"nft","stars":200,"floor":13075,"issued":4454,"supply":50000,"drop":"new-year-2025","release":"2024-12-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/sleighbell","rarity":"epic"},{"id":"nft_5980789805615678057","slug":"snowmittens","name":"Snow Mittens","emoji":"🧤","type":"nft","stars":100,"floor":8750,"issued":5329,"supply":90000,"drop":"new-year-2025","release":"2024-12-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/snowmittens","rarity":"epic"},{"id":"nft_5981132629905245483","slug":"snowglobe","name":"Snow Globe","emoji":"🔮","type":"nft","stars":75,"floor":7225,"issued":6831,"supply":120000,"drop":"new-year-2025","release":"2024-12-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/snowglobe","rarity":"epic"},{"id":"nft_5983471780763796287","slug":"santahat","name":"Santa Hat","emoji":"🎅","type":"nft","stars":50,"floor":3190,"issued":13213,"supply":150000,"drop":"new-year-2025","release":"2024-12-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/santahat","rarity":"rare"},{"id":"nft_5983259145522906006","slug":"winterwreath","name":"Winter Wreath","emoji":"🎄","type":"nft","stars":25,"floor":5200,"issued":10360,"supply":200000,"drop":"new-year-2025","release":"2024-12-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/winterwreath","rarity":"epic"},{"id":"nft_5983484377902875708","slug":"gingercookie","name":"Ginger Cookie","emoji":"🍪","type":"nft","stars":15,"floor":2510,"issued":19134,"supply":300000,"drop":"new-year-2025","release":"2024-12-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/gingercookie","rarity":"rare"},{"id":"nft_6001473264306619020","slug":"jinglebells","name":"Jingle Bells","emoji":"🔔","type":"nft","stars":25,"floor":5700,"issued":9250,"supply":200000,"drop":"new-year-2025","release":"2024-12-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/jinglebells","rarity":"epic"},{"id":"nft_6003735372041814769","slug":"holidaydrink","name":"Holiday Drink","emoji":"🍹","type":"nft","stars":25,"floor":7225,"issued":6826,"supply":200000,"drop":"new-year-2025","release":"2024-12-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/holidaydrink","rarity":"epic"},{"id":"nft_6003643167683903930","slug":"partysparkler","name":"Party Sparkler","emoji":"🎇","type":"nft","stars":15,"floor":2270,"issued":22282,"supply":400000,"drop":"new-year-2025","release":"2024-12-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/partysparkler","rarity":"rare"},{"id":"nft_6001538689543439169","slug":"cookieheart","name":"Cookie Heart","emoji":"🍪","type":"nft","stars":15,"floor":3060,"issued":14099,"supply":400000,"drop":"new-year-2025","release":"2024-12-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/cookieheart","rarity":"rare"},{"id":"nft_6003767644426076664","slug":"xmasstocking","name":"Xmas Stocking","emoji":"🧦","type":"nft","stars":10,"floor":2700,"issued":17100,"supply":600000,"drop":"new-year-2025","release":"2024-12-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/xmasstocking","rarity":"rare"},{"id":"nft_6003373314888696650","slug":"candycane","name":"Candy Cane","emoji":"🍬","type":"nft","stars":10,"floor":2640,"issued":17712,"supply":600000,"drop":"new-year-2025","release":"2024-12-23","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/candycane","rarity":"rare"},{"id":"nft_6023752243218481939","slug":"tamagadget","name":"Tama Gadget","emoji":"🎮","type":"nft","stars":50,"floor":4725,"issued":11762,"supply":200000,"drop":"new-year-2025","release":"2024-12-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/tamagadget","rarity":"epic"},{"id":"nft_6023679164349940429","slug":"snakebox","name":"Snake Box","emoji":"🐍","type":"nft","stars":25,"floor":5075,"issued":10750,"supply":400000,"drop":"new-year-2025","release":"2024-12-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/snakebox","rarity":"epic"},{"id":"nft_6023917088358269866","slug":"petsnake","name":"Pet Snake","emoji":"🐍","type":"nft","stars":25,"floor":3340,"issued":12358,"supply":400000,"drop":"new-year-2025","release":"2024-12-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/petsnake","rarity":"rare"},{"id":"nft_6028283532500009446","slug":"bigyear","name":"Big Year","emoji":"🎊","type":"nft","stars":50,"floor":3190,"issued":13214,"supply":200000,"drop":"new-year-2025","release":"2025-01-01","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/bigyear","rarity":"rare"},{"id":"nft_6028426950047957932","slug":"lunarsnake","name":"Lunar Snake","emoji":"🐉","type":"nft","stars":25,"floor":2410,"issued":20350,"supply":400000,"drop":"new-year-2025","release":"2025-01-01","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lunarsnake","rarity":"rare"},{"id":"nft_5868455043362980631","slug":"heartlocket","name":"Heart Locket","emoji":"💖","type":"nft","stars":10000,"floor":101950,"issued":1333,"supply":2000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/heartlocket","rarity":"mythic"},{"id":"nft_5870947077877400011","slug":"skystilettos","name":"Sky Stilettos","emoji":"👠","type":"nft","stars":300,"floor":7600,"issued":6375,"supply":70000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/skystilettos","rarity":"epic"},{"id":"nft_5868659926187901653","slug":"lootbag","name":"Loot Bag","emoji":"💰","type":"nft","stars":2500,"floor":9900,"issued":6696,"supply":15000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lootbag","rarity":"epic"},{"id":"nft_5870784783948186838","slug":"restlessjar","name":"Restless Jar","emoji":"🫙","type":"nft","stars":200,"floor":5300,"issued":10153,"supply":150000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/restlessjar","rarity":"epic"},{"id":"nft_5868561433997870501","slug":"cupidcharm","name":"Cupid Charm","emoji":"💘","type":"nft","stars":500,"floor":7900,"issued":6088,"supply":40000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/cupidcharm","rarity":"epic"},{"id":"nft_5868503709637411929","slug":"diamondring","name":"Diamond Ring","emoji":"💎","type":"nft","stars":1000,"floor":5950,"issued":8742,"supply":35000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/diamondring","rarity":"epic"},{"id":"nft_5868220813026526561","slug":"toybear","name":"Toy Bear","emoji":"🧸","type":"nft","stars":500,"floor":1260,"issued":30094,"supply":60000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/toybear","rarity":"uncommon"},{"id":"nft_5868348541058942091","slug":"lovepotion","name":"Love Potion","emoji":"⚗️","type":"nft","stars":1000,"floor":7125,"issued":6938,"supply":35000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lovepotion","rarity":"epic"},{"id":"nft_5868595669182186720","slug":"valentinebox","name":"Valentine Box","emoji":"💝","type":"nft","stars":400,"floor":14000,"issued":4132,"supply":50000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/valentinebox","rarity":"legendary"},{"id":"nft_5872744075014177223","slug":"luckylocket","name":"Lucky Locket","emoji":"🍀","type":"nft","stars":500,"floor":61800,"issued":710,"supply":80000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/luckylocket","rarity":"mythic"},{"id":"nft_5870972044522291836","slug":"inputkey","name":"Input Key","emoji":"🔑","type":"nft","stars":200,"floor":2850,"issued":15746,"supply":200000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/inputkey","rarity":"rare"},{"id":"nft_5871002671934079382","slug":"lushbouquet","name":"Lush Bouquet","emoji":"💐","type":"nft","stars":250,"floor":7100,"issued":6976,"supply":180000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lushbouquet","rarity":"epic"},{"id":"nft_5870661333703197240","slug":"bondedring","name":"Bonded Ring","emoji":"💞","type":"nft","stars":5000,"floor":18600,"issued":3014,"supply":9000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/bondedring","rarity":"legendary"},{"id":"nft_5870862540036113469","slug":"joyfulbundle","name":"Joyful Bundle","emoji":"🎁","type":"nft","stars":300,"floor":13225,"issued":4398,"supply":150000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/joyfulbundle","rarity":"epic"},{"id":"nft_5870720080265871962","slug":"nailbracelet","name":"Nail Bracelet","emoji":"💅","type":"nft","stars":10000,"floor":35000,"issued":1959,"supply":5000,"drop":"valentine-2025","release":"2025-02-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/nailbracelet","rarity":"legendary"},{"id":"nft_5895518353849582541","slug":"mightyarm","name":"Mighty Arm","emoji":"💪","type":"nft","stars":10000,"floor":36600,"issued":1859,"supply":5000,"drop":"feb-2025","release":"2025-02-22","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/mightyarm","rarity":"legendary"},{"id":"nft_5895328365971244193","slug":"heroichelmet","name":"Heroic Helmet","emoji":"🪖","type":"nft","stars":5000,"floor":81350,"issued":1357,"supply":8000,"drop":"feb-2025","release":"2025-02-22","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/heroichelmet","rarity":"mythic"},{"id":"nft_5897593557492957738","slug":"tophat","name":"Top Hat","emoji":"🎩","type":"nft","stars":1000,"floor":5650,"issued":9329,"supply":40000,"drop":"feb-2025","release":"2025-02-22","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/tophat","rarity":"epic"},{"id":"nft_5895544372761461960","slug":"bowtie","name":"Bow Tie","emoji":"🎀","type":"nft","stars":300,"floor":5750,"issued":9158,"supply":100000,"drop":"feb-2025","release":"2025-02-22","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/bowtie","rarity":"epic"},{"id":"nft_5897581235231785485","slug":"lightsword","name":"Light Sword","emoji":"⚔️","type":"nft","stars":200,"floor":2620,"issued":17926,"supply":150000,"drop":"feb-2025","release":"2025-02-22","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lightsword","rarity":"rare"},{"id":"nft_5895603153683874485","slug":"freshsocks","name":"Fresh Socks","emoji":"🧦","type":"nft","stars":100,"floor":3240,"issued":12939,"supply":250000,"drop":"feb-2025","release":"2025-02-22","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/freshsocks","rarity":"rare"},{"id":"nft_5913351908466098791","slug":"miragelamp","name":"Mirage Lamp","emoji":"🪔","type":"nft","stars":100,"floor":35150,"issued":1949,"supply":300000,"drop":"feb-2025","release":"2025-02-28","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/miragelamp","rarity":"legendary"},{"id":"nft_5933793770951673155","slug":"nekohelmet","name":"Neko Helmet","emoji":"😺","type":"nft","stars":2500,"floor":13475,"issued":4311,"supply":18000,"drop":"march-8-2025","release":"2025-03-07","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/nekohelmet","rarity":"epic"},{"id":"nft_5933937398953018107","slug":"ionicdryer","name":"Ionic Dryer","emoji":"💨","type":"nft","stars":1000,"floor":19575,"issued":2848,"supply":40000,"drop":"march-8-2025","release":"2025-03-07","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/ionicdryer","rarity":"legendary"},{"id":"lim_5933770397739647689","slug":"rosefigure8","name":"Rose Figure 8","emoji":"♾️","type":"limited","stars":200,"floor":200,"issued":null,"supply":150000,"drop":"march-8-2025","release":"2025-03-07","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"nft_5933543975653737112","slug":"whipcupcake","name":"Whip Cupcake","emoji":"🧁","type":"nft","stars":50,"floor":2780,"issued":16371,"supply":400000,"drop":"march-8-2025","release":"2025-03-07","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/whipcupcake","rarity":"rare"},{"id":"nft_5935877878062253519","slug":"moussecake","name":"Mousse Cake","emoji":"🍰","type":"nft","stars":100,"floor":6100,"issued":8479,"supply":250000,"drop":"march-8-2025","release":"2025-03-07","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/moussecake","rarity":"epic"},{"id":"nft_5933737850477478635","slug":"prettyposy","name":"Pretty Posy","emoji":"🌼","type":"nft","stars":150,"floor":7800,"issued":6184,"supply":200000,"drop":"march-8-2025","release":"2025-03-07","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/prettyposy","rarity":"epic"},{"id":"nft_5960747083030856414","slug":"cloverpin","name":"Clover Pin","emoji":"☘️","type":"nft","stars":100,"floor":2430,"issued":20069,"supply":300000,"drop":"st-patrick-2025","release":"2025-03-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/cloverpin","rarity":"rare"},{"id":"nft_5963238670868677492","slug":"moneypot","name":"Money Pot","emoji":"🪙","type":"nft","stars":250,"floor":5400,"issued":9922,"supply":120000,"drop":"st-patrick-2025","release":"2025-03-16","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/moneypot","rarity":"epic"},{"id":"nft_5998981470310368313","slug":"moonpendant","name":"Moon Pendant","emoji":"🌙","type":"nft","stars":100,"floor":3100,"issued":13845,"supply":120000,"drop":"spring-2025","release":"2025-03-29","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/moonpendant","rarity":"rare"},{"id":"nft_6003456431095808759","slug":"faithamulet","name":"Faith Amulet","emoji":"🧿","type":"nft","stars":100,"floor":3280,"issued":12690,"supply":200000,"drop":"april-fools-2025","release":"2025-03-30","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/faithamulet","rarity":"rare"},{"id":"nft_6005797617768858105","slug":"artisanbrick","name":"Artisan Brick","emoji":"🧱","type":"nft","stars":5000,"floor":18325,"issued":3063,"supply":7000,"drop":"april-fools-2025","release":"2025-03-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/artisanbrick","rarity":"legendary"},{"id":"nft_6005659564635063386","slug":"jackinthebox","name":"Jack-in-the-Box","emoji":"🤡","type":"nft","stars":300,"floor":2710,"issued":17001,"supply":100000,"drop":"april-fools-2025","release":"2025-03-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/jackinthebox","rarity":"rare"},{"id":"nft_6005880141270483700","slug":"jollychimp","name":"Jolly Chimp","emoji":"🐒","type":"nft","stars":200,"floor":2830,"issued":15929,"supply":150000,"drop":"april-fools-2025","release":"2025-03-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/jollychimp","rarity":"rare"},{"id":"nft_6006064678835323371","slug":"happybrownie","name":"Happy Brownie","emoji":"🍫","type":"nft","stars":100,"floor":3350,"issued":12272,"supply":300000,"drop":"april-fools-2025","release":"2025-03-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/happybrownie","rarity":"rare"},{"id":"nft_6005564615793050414","slug":"instantramen","name":"Instant Ramen","emoji":"🍜","type":"nft","stars":50,"floor":1350,"issued":26578,"supply":500000,"drop":"april-fools-2025","release":"2025-03-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/instantramen","rarity":"uncommon"},{"id":"nft_6042113507581755979","slug":"stellarrocket","name":"Stellar Rocket","emoji":"🚀","type":"nft","stars":200,"floor":2650,"issued":17563,"supply":180000,"drop":"cosmonautics-2025","release":"2025-04-12","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/stellarrocket","rarity":"rare"},{"id":"nft_5773668482394620318","slug":"easteregg","name":"Easter Egg","emoji":"🥚","type":"nft","stars":200,"floor":1310,"issued":28224,"supply":180000,"drop":"easter-2025","release":"2025-04-19","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/easteregg","rarity":"uncommon"},{"id":"nft_5773725897517433693","slug":"springbasket","name":"Spring Basket","emoji":"🧺","type":"nft","stars":150,"floor":3070,"issued":14057,"supply":250000,"drop":"easter-2025","release":"2025-04-19","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/springbasket","rarity":"rare"},{"id":"lim_5773791997064119815","slug":"eastercake","name":"Easter Cake","emoji":"🎁","type":"limited","stars":75,"floor":75,"issued":null,"supply":500000,"drop":"easter-2025","release":"2025-04-19","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5807641025165919973","slug":"maydayflowers","name":"May Day Flowers","emoji":"🌷","type":"limited","stars":100,"floor":100,"issued":null,"supply":500000,"drop":"may-2025","release":"2025-04-30","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5830323722413671504","slug":"redstar","name":"Red Star","emoji":"⭐","type":"limited","stars":100,"floor":100,"issued":null,"supply":500000,"drop":"may-2025","release":"2025-05-08","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5832325860073407546","slug":"dovestamp","name":"Dove Stamp","emoji":"🕊️","type":"limited","stars":150,"floor":150,"issued":null,"supply":250000,"drop":"may-2025","release":"2025-05-08","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"nft_5830340739074097859","slug":"victorymedal","name":"Victory Medal","emoji":"🏅","type":"nft","stars":300,"floor":2750,"issued":16606,"supply":150000,"drop":"may-2025","release":"2025-05-08","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/victorymedal","rarity":"rare"},{"id":"nft_5898012527257715797","slug":"vicecream","name":"Vice Cream","emoji":"🍨","type":"nft","stars":75,"floor":970,"issued":48718,"supply":500000,"drop":"summer-2025","release":"2025-05-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/vicecream","rarity":"uncommon"},{"id":"nft_5900177027566142759","slug":"icecream","name":"Ice Cream","emoji":"🍦","type":"nft","stars":100,"floor":1110,"issued":38089,"supply":350000,"drop":"summer-2025","release":"2025-05-31","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/icecream","rarity":"uncommon"},{"id":"lim_5897607679345427347","slug":"icecreamsundae","name":"Ice Cream Sundae","emoji":"🍦","type":"limited","stars":150,"floor":150,"issued":null,"supply":250000,"drop":"summer-2025","release":"2025-05-31","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"nft_5902339509239940491","slug":"blingbinky","name":"Bling Binky","emoji":"🍼","type":"nft","stars":5000,"floor":31400,"issued":2226,"supply":10000,"drop":"summer-2025","release":"2025-06-01","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/blingbinky","rarity":"legendary"},{"id":"nft_5999277561060787166","slug":"chillflame","name":"Chill Flame","emoji":"🔥","type":"nft","stars":150,"floor":970,"issued":48318,"supply":null,"drop":"july-2025","release":"2025-07-05","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/chillflame","rarity":"uncommon"},{"id":"nft_5999298447486747746","slug":"libertyfigure","name":"Liberty Figure","emoji":"🗽","type":"nft","stars":250,"floor":1370,"issued":26059,"supply":null,"drop":"july-2025","release":"2025-07-05","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/libertyfigure","rarity":"uncommon"},{"id":"nft_5999116401002939514","slug":"rarebird","name":"Rare Bird","emoji":"🦜","type":"nft","stars":5000,"floor":14825,"issued":3874,"supply":null,"drop":"july-2025","release":"2025-07-05","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/rarebird","rarity":"legendary"},{"id":"nft_6014591077976114307","slug":"snoopdogg","name":"Snoop Dogg","emoji":"🐶","type":"nft","stars":200,"floor":1100,"issued":58808,"supply":600000,"drop":"snoop-2025","release":"2025-07-09","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/snoopdogg","rarity":"uncommon"},{"id":"nft_6012607142387778152","slug":"swagbag","name":"Swag Bag","emoji":"👜","type":"nft","stars":500,"floor":2290,"issued":22037,"supply":240000,"drop":"snoop-2025","release":"2025-07-09","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/swagbag","rarity":"rare"},{"id":"nft_6012435906336654262","slug":"snoopcigar","name":"Snoop Cigar","emoji":"🚬","type":"nft","stars":1000,"floor":2490,"issued":19363,"supply":120000,"drop":"snoop-2025","release":"2025-07-09","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/snoopcigar","rarity":"rare"},{"id":"nft_6014675319464657779","slug":"lowrider","name":"Low Rider","emoji":"🚗","type":"nft","stars":5000,"floor":7150,"issued":6916,"supply":24000,"drop":"snoop-2025","release":"2025-07-09","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/lowrider","rarity":"epic"},{"id":"nft_6014697240977737490","slug":"westsidesign","name":"Westside Sign","emoji":"🤟","type":"nft","stars":10000,"floor":12500,"issued":5341,"supply":12000,"drop":"snoop-2025","release":"2025-07-09","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/westsidesign","rarity":"epic"},{"id":"nft_5834651202612102354","slug":"durovsglasses","name":"Durov's Glasses","emoji":"🕶️","type":"nft","stars":30000,"floor":199500,"issued":728,"supply":5000,"drop":"august-2025","release":"2025-08-14","premiumOnly":true,"auction":false,"fragmentUrl":"https://fragment.com/gifts/durovsglasses","rarity":"mythic"},{"id":"nft_5832279504491381684","slug":"resistancedog","name":"Resistance Dog","emoji":"🐕","type":"nft","stars":5000,"floor":98000,"issued":1052,"supply":20000,"drop":"august-2025","release":"2025-08-14","premiumOnly":true,"auction":false,"fragmentUrl":"https://fragment.com/gifts/resistancedog","rarity":"mythic"},{"id":"nft_5832497899283415733","slug":"surgeboard","name":"Surge Board","emoji":"🏄","type":"nft","stars":2500,"floor":15475,"issued":3694,"supply":40000,"drop":"august-2025","release":"2025-08-14","premiumOnly":true,"auction":false,"fragmentUrl":"https://fragment.com/gifts/surgeboard","rarity":"legendary"},{"id":"lim_5834918435477259676","slug":"sandcastle","name":"Sand Castle","emoji":"🏰","type":"limited","stars":500,"floor":500,"issued":null,"supply":150000,"drop":"august-2025","release":"2025-08-14","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"uncommon"},{"id":"nft_5832644211639321671","slug":"poolfloat","name":"Pool Float","emoji":"🛟","type":"nft","stars":300,"floor":2700,"issued":17110,"supply":250000,"drop":"august-2025","release":"2025-08-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/poolfloat","rarity":"rare"},{"id":"lim_5832371318007268701","slug":"coconutcocktail","name":"Coconut Cocktail","emoji":"🥥","type":"limited","stars":150,"floor":150,"issued":null,"supply":500000,"drop":"august-2025","release":"2025-08-14","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5884080014126745057","slug":"blackbriefcase","name":"Black Briefcase","emoji":"💼","type":"limited","stars":5000,"floor":5750,"issued":null,"supply":25000,"drop":"school-2025","release":"2025-08-31","premiumOnly":true,"auction":false,"fragmentUrl":null,"rarity":"epic"},{"id":"nft_5882129648002794519","slug":"finepen","name":"Fine Pen","emoji":"🖋️","type":"nft","stars":2500,"floor":14675,"issued":3918,"supply":50000,"drop":"school-2025","release":"2025-08-31","premiumOnly":true,"auction":false,"fragmentUrl":"https://fragment.com/gifts/finepen","rarity":"legendary"},{"id":"nft_5886387158889005864","slug":"timelessbook","name":"Timeless Book","emoji":"📖","type":"nft","stars":1000,"floor":5400,"issued":9895,"supply":100000,"drop":"school-2025","release":"2025-09-01","premiumOnly":true,"auction":false,"fragmentUrl":"https://fragment.com/gifts/timelessbook","rarity":"epic"},{"id":"nft_5886756255493523118","slug":"moodpack","name":"Mood Pack","emoji":"🎭","type":"nft","stars":500,"floor":2720,"issued":16930,"supply":200000,"drop":"school-2025","release":"2025-09-01","premiumOnly":true,"auction":false,"fragmentUrl":"https://fragment.com/gifts/moodpack","rarity":"rare"},{"id":"lim_6003477390536213997","slug":"durovfigurine","name":"Durov Figurine","emoji":"🗿","type":"limited","stars":41000,"floor":47150,"issued":null,"supply":4100,"drop":"october-2025","release":"2025-10-10","premiumOnly":true,"auction":false,"fragmentUrl":null,"rarity":"mythic"},{"id":"lim_6001425315291727333","slug":"blackcompressionshirt","name":"Black Compression Shirt","emoji":"👕","type":"limited","stars":10000,"floor":11500,"issued":null,"supply":10000,"drop":"october-2025","release":"2025-10-10","premiumOnly":true,"auction":false,"fragmentUrl":null,"rarity":"epic"},{"id":"lim_6001229799790478558","slug":"blacksneakers","name":"Black Sneakers","emoji":"👟","type":"limited","stars":10000,"floor":11500,"issued":null,"supply":10000,"drop":"october-2025","release":"2025-10-10","premiumOnly":true,"auction":false,"fragmentUrl":null,"rarity":"epic"},{"id":"lim_5775955135867913556","slug":"riptombstone","name":"RIP Tombstone","emoji":"🪦","type":"limited","stars":15000,"floor":17250,"issued":null,"supply":10000,"drop":"halloween-2025","release":"2025-10-31","premiumOnly":true,"auction":false,"fragmentUrl":null,"rarity":"legendary"},{"id":"lim_5776227780391864916","slug":"vampirecoffin","name":"Vampire Coffin","emoji":"⚰️","type":"limited","stars":5000,"floor":5750,"issued":null,"supply":40000,"drop":"halloween-2025","release":"2025-10-31","premiumOnly":true,"auction":false,"fragmentUrl":null,"rarity":"epic"},{"id":"lim_5775966332847654507","slug":"mythmask","name":"Myth Mask","emoji":"🎭","type":"limited","stars":500,"floor":500,"issued":null,"supply":250000,"drop":"halloween-2025","release":"2025-10-31","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"uncommon"},{"id":"lim_5818708013426410448","slug":"telegrampin","name":"Telegram Pin","emoji":"📌","type":"limited","stars":500,"floor":500,"issued":null,"supply":1000,"drop":"auctions-2025","release":"2025-11-15","premiumOnly":false,"auction":true,"fragmentUrl":null,"rarity":"uncommon"},{"id":"nft_5839094187366024301","slug":"khabibspapakha","name":"Khabib's Papakha","emoji":"🎩","type":"nft","stars":2900,"floor":15375,"issued":3722,"supply":29000,"drop":"auctions-2025","release":"2025-11-22","premiumOnly":false,"auction":true,"fragmentUrl":"https://fragment.com/gifts/khabibspapakha","rarity":"legendary"},{"id":"nft_5882260270843168924","slug":"ufcstrike","name":"UFC Strike","emoji":"🥊","type":"nft","stars":250,"floor":7000,"issued":7108,"supply":60000,"drop":"auctions-2025","release":"2025-12-05","premiumOnly":false,"auction":true,"fragmentUrl":"https://fragment.com/gifts/ufcstrike","rarity":"epic"},{"id":"lim_5922558454332916696","slug":"christmastree","name":"Christmas Tree","emoji":"🎄","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"new-year-2026","release":"2025-12-19","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5956217000635139069","slug":"santahatbear","name":"Santa Hat Bear","emoji":"🎅","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"new-year-2026","release":"2025-12-31","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5956308547863052791","slug":"trojanhorse","name":"Trojan Horse","emoji":"🐴","type":"limited","stars":500,"floor":500,"issued":null,"supply":10000,"drop":"new-year-2026","release":"2025-12-31","premiumOnly":false,"auction":true,"fragmentUrl":null,"rarity":"uncommon"},{"id":"lim_5801108895304779062","slug":"iloveuheart","name":"I Love U Heart","emoji":"💗","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"valentine-2026","release":"2026-02-14","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5800655655995968830","slug":"whiteheartbear","name":"White Heart Bear","emoji":"🤍","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"valentine-2026","release":"2026-02-14","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5866352046986232958","slug":"pinkbouquetbear","name":"Pink Bouquet Bear","emoji":"🧸","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"march-8-2026","release":"2026-03-07","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5893356958802511476","slug":"stpatricksbear","name":"St. Patrick's Bear","emoji":"☘️","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"st-patrick-2026","release":"2026-03-17","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5935895822435615975","slug":"clownbear","name":"Clown Bear","emoji":"🤡","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"april-fools-2026","release":"2026-03-31","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5969796561943660080","slug":"easterbunnybear","name":"Easter Bunny Bear","emoji":"🎁","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"easter-2026","release":"2026-04-11","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_6026193266406327981","slug":"builderbear","name":"Builder Bear","emoji":"👷","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"may-2026","release":"2026-04-30","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"lim_5974210632977745012","slug":"footballbear","name":"Football Bear","emoji":"⚽","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"football-2026","release":"2026-07-19","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"nft_6046499901846586791","slug":"intelligencecup","name":"Intelligence Cup","emoji":"🏆","type":"nft","stars":null,"floor":99000,"issued":28,"supply":null,"drop":"august-2026","release":"2026-08-12","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/intelligencecup","rarity":"mythic"},{"id":"lim_6046178578163303744","slug":"soldierbear","name":"Soldier Bear","emoji":"🪖","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"august-2026","release":"2026-08-12","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"},{"id":"nft_6050827940390765935","slug":"algorithmcup","name":"Algorithm Cup","emoji":"🥇","type":"nft","stars":null,"floor":53100,"issued":61,"supply":null,"drop":"august-2026","release":"2026-08-14","premiumOnly":false,"auction":false,"fragmentUrl":"https://fragment.com/gifts/algorithmcup","rarity":"mythic"},{"id":"lim_5992502615223568003","slug":"halloweenbear","name":"Halloween Bear","emoji":"🎃","type":"limited","stars":50,"floor":50,"issued":null,"supply":null,"drop":"halloween-2026","release":"2026-10-30","premiumOnly":false,"auction":false,"fragmentUrl":null,"rarity":"common"}];
+
+</script>
+  <script>
+/* eslint-disable */
+(function () {
+  'use strict';
+
+  const CATALOG = window.TG_GIFTS_CATALOG || [];
+  const BY_ID = new Map(CATALOG.map((g) => [g.id, g]));
+  const TON_RATE = 180; // 1 TON = 180 virtual Stars
+  const SAVE_PREFIX = 'giftdrop_tg_slot_';
+  const ACTIVE_SLOT_KEY = 'giftdrop_tg_active_slot';
+
+  const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, epic: 3, legendary: 4, mythic: 5 };
+  const RARITY_LABELS = {
+    common: 'Common',
+    uncommon: 'Uncommon',
+    rare: 'Rare',
+    epic: 'Epic',
+    legendary: 'Legendary',
+    mythic: 'Mythic',
+  };
+
+  // NFT Collectible random traits (authentic Telegram vibe!)
+  const MODELS = [
+    { name: 'Classic', mult: 1.0, w: 30 },
+    { name: 'Cobalt', mult: 1.08, w: 18 },
+    { name: 'Emerald', mult: 1.12, w: 14 },
+    { name: 'Ruby', mult: 1.18, w: 11 },
+    { name: 'Cyber', mult: 1.25, w: 8 },
+    { name: 'Frost', mult: 1.28, w: 6 },
+    { name: 'Sakura', mult: 1.35, w: 5 },
+    { name: 'Onyx Black', mult: 1.55, w: 3.5 },
+    { name: 'Royal Gold', mult: 1.85, w: 2.5 },
+    { name: 'Holo Void', mult: 2.40, w: 1.2 },
+    { name: 'Diamond', mult: 3.00, w: 0.8 },
+  ];
+
+  const BACKDROPS = [
+    { name: 'Midnight Blue', bg: '#152542', w: 22 },
+    { name: 'Slate Indigo', bg: '#1e2046', w: 18 },
+    { name: 'Hunter Green', bg: '#12352c', w: 14 },
+    { name: 'Crimson Velvet', bg: '#3e1626', w: 11 },
+    { name: 'Royal Violet', bg: '#2d1a4e', w: 10 },
+    { name: 'Amber Dusk', bg: '#442b14', w: 9 },
+    { name: 'Cyber Cyan', bg: '#103747', w: 7 },
+    { name: 'Obsidian', bg: '#18181b', w: 5 },
+    { name: 'Aurora Gold', bg: '#4f3a12', w: 2.5 },
+    { name: 'Mythic Rose', bg: '#501836', w: 1.5 },
+  ];
+
+  const SYMBOLS = ['⚡', '👑', '🔥', '❄️', '💀', '🌙', '💎', '🍀', '⭐', '🦋', '⚔️', '🎯', '🕊️', '🧿'];
+
+  // 8 THEMED CASES covering ALL 163 real Telegram gifts!
+  const CASES = [
+    {
+      id: 'starter',
+      name: 'Стартовый бокс',
+      icon: '📦',
+      price: 50,
+      accent: '#94a3b8',
+      desc: 'Обычные и недорогие лимитки TG. Идеально для разгона.',
+      filter: (g) => g.floor <= 800,
+      weights: { common: 66, uncommon: 24, rare: 9, epic: 1 },
+    },
+    {
+      id: 'classic',
+      name: 'Классика Telegram',
+      icon: '🎂',
+      price: 220,
+      accent: '#4ade80',
+      desc: 'Первые сезонные дропы 2024–2025: B-Day, Desk Calendar, Cake, Lol Pop…',
+      filter: (g) => g.floor >= 15 && g.floor <= 4500,
+      weights: { common: 35, uncommon: 34, rare: 23, epic: 7.5, legendary: 0.5 },
+    },
+    {
+      id: 'seasonal',
+      name: 'Сезонный микс 2026',
+      icon: '🎊',
+      price: 600,
+      accent: '#38bdf8',
+      desc: 'Весь пул обычных, лимиток и NFT от Autumn-2024 до Halloween-2026.',
+      filter: (g) => g.floor >= 100 && g.floor <= 16000,
+      weights: { common: 12, uncommon: 26, rare: 36, epic: 22, legendary: 3.8, mythic: 0.2 },
+    },
+    {
+      id: 'nft_pack',
+      name: 'Коллекционный NFT',
+      icon: '💎',
+      price: 1600,
+      accent: '#a855f7',
+      desc: 'Только NFT-коллекции! Гарантия номера, модели, фона и символа.',
+      filter: (g) => g.type === 'nft' && g.floor <= 30000,
+      weights: { rare: 48, epic: 42, legendary: 9.2, mythic: 0.8 },
+    },
+    {
+      id: 'halloween',
+      name: 'Мистика и Хэллоуин',
+      icon: '🎃',
+      price: 2400,
+      accent: '#f97316',
+      desc: 'Scared Cat, Mad Pumpkin, Voodoo Doll, RIP Tombstone, Vampire Coffin…',
+      filter: (g) => /halloween|pumpkin|witch|scared|skull|voodoo|tombstone|coffin|ghost|broom|myth|evil|hex|agaric|snake|moon|crystal/i.test(g.name + ' ' + g.drop),
+      weights: { common: 4, uncommon: 14, rare: 38, epic: 34, legendary: 9, mythic: 1 },
+    },
+    {
+      id: 'durov_snoop',
+      name: 'Дуров & Snoop Vault',
+      icon: '🕶️',
+      price: 5500,
+      accent: '#eab308',
+      desc: 'Durov’s Cap, Glasses, Figurine, Resistance Dog, Snoop Dogg, Westside…',
+      filter: (g) => /durov|resistance|snoop|westside|low|swag|cigar|briefcase|sneaker|shirt|khabib|ufc|telegram/i.test(g.name + ' ' + g.drop),
+      weights: { uncommon: 6, rare: 26, epic: 42, legendary: 21, mythic: 5 },
+    },
+    {
+      id: 'elite',
+      name: 'Элитные редкости',
+      icon: '👑',
+      price: 14000,
+      accent: '#f472b6',
+      desc: 'High-tier NFT: Heart Locket, Heroic Helmet, Precious Peach, Perfume…',
+      filter: (g) => g.floor >= 4000,
+      weights: { epic: 56, legendary: 35, mythic: 9 },
+    },
+    {
+      id: 'pepe_vault',
+      name: 'Сейф Pepe & Cups',
+      icon: '🐸',
+      price: 32000,
+      accent: '#fb7185',
+      desc: 'Ультра-хайролл кейс: шанс на Plush Pepe, Intelligence Cup (28 шт!) и др.',
+      filter: (g) => g.floor >= 10000,
+      weights: { epic: 26, legendary: 52, mythic: 22 },
+    },
+  ];
+
+  // Fallback check so every case pool has enough items
+  CASES.forEach((c) => {
+    c.pool = CATALOG.filter(c.filter);
+    if (c.pool.length < 4) c.pool = CATALOG.slice();
+  });
+
+  // 12 Achievements
+  const ACHIEVEMENTS = [
+    { id: 'first_spin', icon: '🎰', title: 'Первый спин', desc: 'Открой свой первый кейс', reward: 150, check: (s) => s.stats.casesOpened >= 1 },
+    { id: 'cases_25', icon: '📦', title: 'Коллекционер кейсов', desc: 'Открой 25 кейсов', reward: 600, check: (s) => s.stats.casesOpened >= 25 },
+    { id: 'cases_100', icon: '🔥', title: 'Лудоман со стажем', desc: 'Открой 100 кейсов', reward: 2500, check: (s) => s.stats.casesOpened >= 100 },
+    { id: 'first_nft', icon: '💎', title: 'Первая NFT', desc: 'Выбей любой коллекционный NFT-подарок', reward: 300, check: (s) => s.stats.nftsDropped >= 1 },
+    { id: 'legendary', icon: '👑', title: 'Легенда!', desc: 'Выбей Legendary подарок', reward: 1500, check: (s) => s.stats.bestRarity >= 4 },
+    { id: 'mythic', icon: '🦄', title: 'МИФИК!', desc: 'Выбей Mythic подарок', reward: 5000, check: (s) => s.stats.bestRarity >= 5 },
+    { id: 'pepe_owner', icon: '🐸', title: 'Лягушачий магнат', desc: 'Получи Plush Pepe в коллекцию', reward: 10000, check: (s) => s.discovered.includes('plushpepe') },
+    { id: 'upg_win', icon: '⬆️', title: 'Точный расчёт', desc: 'Выиграй в Апгрейдере', reward: 400, check: (s) => s.stats.upgradesWon >= 1 },
+    { id: 'crash_5x', icon: '🚀', title: 'На Луну!', desc: 'Забери в Краше от 5.00×', reward: 800, check: (s) => s.stats.bestCrash >= 5 },
+    { id: 'craft_1', icon: '⚗️', title: 'Алхимик TG', desc: 'Выполни крафт / контракт', reward: 350, check: (s) => s.stats.crafts >= 1 },
+    { id: 'codex_25', icon: '📖', title: '25 подарков', desc: 'Открой 25 уникальных подарков TG', reward: 1200, check: (s) => s.discovered.length >= 25 },
+    { id: 'codex_100', icon: '🌟', title: 'Повелитель TG', desc: 'Открой 100 уникальных подарков TG', reward: 12000, check: (s) => s.discovered.length >= 100 },
+  ];
+
+  // =========================================================================
+  // STATE & SAVE SYSTEM (3 slots + autosave + JSON + base64 code)
+  // =========================================================================
+  let activeSlot = 1;
+  try {
+    activeSlot = Math.max(1, Math.min(3, parseInt(localStorage.getItem(ACTIVE_SLOT_KEY) || '1', 10) || 1));
+  } catch (_) {}
+
+  function createFreshState(name) {
+    return {
+      version: 1,
+      name: name || ('Слот ' + activeSlot),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      stars: 2500,
+      ton: 0,
+      xp: 0,
+      inventory: [], // [{ uid, gid, mint, model, backdrop, bg, symbol, price, pinned, acquiredAt, mult }]
+      discovered: [], // slugs discovered in codex
+      achievements: [],
+      dailyStreak: 0,
+      lastDailyAt: 0,
+      crashHistory: [1.42, 2.85, 1.07, 4.21, 1.88, 12.40, 1.15, 2.12],
+      muted: false,
+      stats: {
+        casesOpened: 0,
+        nftsDropped: 0,
+        upgradesWon: 0,
+        upgradesLost: 0,
+        crafts: 0,
+        minesWon: 0,
+        crashWins: 0,
+        bestCrash: 1.0,
+        biggestWin: 0,
+        totalWagered: 0,
+        totalWon: 0,
+        bestRarity: 0,
+      },
+    };
+  }
+
+  function loadSlot(slot) {
+    try {
+      const raw = localStorage.getItem(SAVE_PREFIX + slot);
+      if (!raw) return createFreshState('Слот ' + slot);
+      const parsed = JSON.parse(raw);
+      return Object.assign(createFreshState('Слот ' + slot), parsed, {
+        stats: Object.assign(createFreshState().stats, parsed.stats || {}),
+      });
+    } catch (_) {
+      return createFreshState('Слот ' + slot);
+    }
+  }
+
+  function saveState() {
+    state.updatedAt = Date.now();
+    try {
+      localStorage.setItem(SAVE_PREFIX + activeSlot, JSON.stringify(state));
+      localStorage.setItem(ACTIVE_SLOT_KEY, String(activeSlot));
+    } catch (_) {}
+  }
+
+  let state = loadSlot(activeSlot);
+
+  // Runtime UI state
+  let currentView = 'cases';
+  let activeCaseId = 'starter';
+  let multiOpenCount = 1;
+  let spinningCase = false;
+  let upgSelectedUid = null;
+  let upgTargetGid = null;
+  let upgSpinning = false;
+  let upgAngle = 0;
+  let craftSelectedUids = new Set();
+
+  // Crash state
+  let crashRunning = false;
+  let crashBetAmt = 0;
+  let crashPoint = 1.0;
+  let crashCurMult = 1.0;
+  let crashStartT = 0;
+  let crashAutoVal = 2.0;
+  let crashRAF = null;
+
+  // Mines state
+  let minesActive = false;
+  let minesBetAmt = 0;
+  let minesTotal = 5;
+  let minesSet = new Set();
+  let minesRevealed = new Set();
+
+  // =========================================================================
+  // HELPERS, AUDIO & CONFETTI
+  // =========================================================================
+  function $(id) { return document.getElementById(id); }
+  function fmt(n) { return Math.round(n).toLocaleString('ru-RU'); }
+  function fmtTon(n) { return Number(n).toFixed(2); }
+  function rand(a, b) { return a + Math.random() * (b - a); }
+  function uid() { return 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+  function weightedPick(arr, weightFn) {
+    let total = 0;
+    for (const x of arr) total += weightFn(x);
+    let r = Math.random() * total;
+    for (const x of arr) {
+      r -= weightFn(x);
+      if (r <= 0) return x;
+    }
+    return arr[arr.length - 1];
+  }
+
+  let audioCtx = null;
+  function getAudio() {
+    if (state.muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) audioCtx = new AC();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function beep(freq, dur, type, vol) {
+    const ctx = getAudio();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(vol || 0.05, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + (dur || 0.08));
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + (dur || 0.08));
+  }
+
+  function playWinFanfare(rarIdx) {
+    const base = rarIdx >= 5 ? [523, 659, 784, 1046, 1318] : rarIdx >= 4 ? [440, 554, 659, 880] : rarIdx >= 3 ? [392, 494, 587] : [330, 440];
+    base.forEach((f, i) => setTimeout(() => beep(f, 0.22, 'triangle', 0.07), i * 80));
+  }
+
+  // Confetti particle burst
+  const confetti = { particles: [], raf: null };
+  function burstConfetti(count, colors) {
+    const cv = $('confettiCanvas');
+    cv.width = window.innerWidth;
+    cv.height = window.innerHeight;
+    const palette = colors || ['#fbbf24', '#fb7185', '#38bdf8', '#c084fc', '#22c55e'];
+    for (let i = 0; i < (count || 80); i++) {
+      confetti.particles.push({
+        x: cv.width * 0.5 + rand(-140, 140),
+        y: cv.height * 0.35 + rand(-40, 40),
+        vx: rand(-9, 9),
+        vy: rand(-14, -4),
+        g: 0.32,
+        s: rand(5, 10),
+        r: rand(0, 6.28),
+        vr: rand(-0.2, 0.2),
+        c: palette[Math.floor(Math.random() * palette.length)],
+        life: 1,
+      });
+    }
+    if (!confetti.raf) tickConfetti();
+  }
+  function tickConfetti() {
+    const cv = $('confettiCanvas');
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    confetti.particles = confetti.particles.filter((p) => p.life > 0 && p.y < cv.height + 30);
+    for (const p of confetti.particles) {
+      p.x += p.vx; p.y += p.vy; p.vy += p.g; p.r += p.vr; p.life -= 0.011;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.translate(p.x, p.y); ctx.rotate(p.r);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(-p.s * 0.5, -p.s * 0.3, p.s, p.s * 0.6);
+      ctx.restore();
+    }
+    if (confetti.particles.length > 0) confetti.raf = requestAnimationFrame(tickConfetti);
+    else { confetti.raf = null; ctx.clearRect(0, 0, cv.width, cv.height); }
+  }
+
+  function toast(msg, color) {
+    const box = $('toastBox');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    if (color) el.style.borderColor = color;
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 220); }, 2800);
+  }
+
+  function showModal(title, bodyHtml, actions) {
+    $('modalTitle').textContent = title;
+    $('modalBody').innerHTML = bodyHtml;
+    const act = $('modalActions');
+    act.innerHTML = '';
+    (actions || [{ label: 'Ок', cls: 'btn-primary' }]).forEach((a) => {
+      const b = document.createElement('button');
+      b.className = 'btn ' + (a.cls || '');
+      b.textContent = a.label;
+      b.addEventListener('click', () => {
+        if (a.onClick) a.onClick();
+        if (!a.keepOpen) closeModal();
+      });
+      act.appendChild(b);
+    });
+    $('modalBackdrop').classList.remove('hidden');
+  }
+  function closeModal() { $('modalBackdrop').classList.add('hidden'); }
+
+  // Roll a real gift instance (with NFT traits & mint number!)
+  function rollGiftInstance(base) {
+    const isNft = base.type === 'nft';
+    let model = null, backdrop = null, bg = '#152542', symbol = '⭐', mint = null, mult = 1.0;
+
+    if (isNft) {
+      const m = weightedPick(MODELS, (x) => x.w);
+      const b = weightedPick(BACKDROPS, (x) => x.w);
+      model = m.name;
+      backdrop = b.name;
+      bg = b.bg;
+      symbol = SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+      const maxMint = Math.max(10, base.issued || 5000);
+      mint = 1 + Math.floor(Math.random() * maxMint);
+      let mintBonus = 1.0;
+      if (mint <= 10) mintBonus = 2.6;
+      else if (mint <= 100) mintBonus = 1.45;
+      else if ([69, 77, 111, 222, 333, 555, 666, 777, 888, 999].includes(mint)) mintBonus = 1.6;
+      mult = m.mult * mintBonus;
+    } else if (base.type === 'limited') {
+      bg = '#241e3c';
+      symbol = '✨';
+      mult = 1.0;
+    } else {
+      bg = '#162135';
+      symbol = '💫';
+    }
+
+    const price = Math.max(10, Math.round(base.floor * mult));
+    return {
+      uid: uid(),
+      gid: base.id,
+      slug: base.slug,
+      name: base.name,
+      emoji: base.emoji,
+      type: base.type,
+      rarity: base.rarity,
+      mint,
+      model,
+      backdrop,
+      bg,
+      symbol,
+      price,
+      pinned: false,
+      acquiredAt: Date.now(),
+    };
+  }
+
+  function grantItem(inst) {
+    state.inventory.unshift(inst);
+    if (!state.discovered.includes(inst.slug)) state.discovered.push(inst.slug);
+    if (inst.type === 'nft') state.stats.nftsDropped++;
+    const ri = RARITY_ORDER[inst.rarity] || 0;
+    if (ri > state.stats.bestRarity) state.stats.bestRarity = ri;
+    if (inst.price > state.stats.biggestWin) state.stats.biggestWin = inst.price;
+    state.stats.totalWon += inst.price;
+    addXP(12 + ri * 18);
+    checkAchievements();
+    saveState();
+  }
+
+  function addXP(amt) {
+    state.xp += Math.max(1, Math.round(amt));
+  }
+
+  function getLevelInfo() {
+    const lvl = Math.floor(Math.sqrt(state.xp / 80)) + 1;
+    return { lvl, xp: state.xp };
+  }
+
+  function checkAchievements() {
+    let unlocked = 0;
+    for (const a of ACHIEVEMENTS) {
+      if (state.achievements.includes(a.id)) continue;
+      if (a.check(state)) {
+        state.achievements.push(a.id);
+        state.stars += a.reward;
+        unlocked++;
+        toast(`🏆 Достижение: ${a.title} (+${fmt(a.reward)} ⭐)`, '#fbbf24');
+      }
+    }
+    if (unlocked) saveState();
+  }
+
+  function updateHeader() {
+    const lv = getLevelInfo();
+    $('balStars').textContent = fmt(state.stars);
+    $('balTon').textContent = fmtTon(state.ton);
+    $('lvlPill').textContent = `LVL ${lv.lvl} • ${fmt(lv.xp)} XP`;
+    $('invCount').textContent = state.inventory.length;
+    $('codexCount').textContent = `${state.discovered.length}/${CATALOG.length}`;
+    $('btnSound').textContent = state.muted ? '🔇' : '🔊';
+  }
+
+  // Render helper for a gift card HTML
+  function giftCardHTML(item, opts) {
+    const o = opts || {};
+    const isBase = !item.uid;
+    const rar = item.rarity;
+    const bg = item.bg || (item.type === 'nft' ? '#241c44' : item.type === 'limited' ? '#21263d' : '#141e30');
+    const sym = item.symbol || (item.type === 'nft' ? '💎' : '⭐');
+    const price = isBase ? item.floor : item.price;
+    const traits = isBase
+      ? (item.issued ? `Тираж: ${fmt(item.issued)}` : (item.drop === 'regular' ? 'Обычный подарок' : `Дроп: ${item.drop}`))
+      : (item.model ? `${item.model} • ${item.backdrop}` : (item.type === 'limited' ? 'Лимитированный' : 'Обычный'));
+    return `
+      <div class="gift-card rar-${rar} ${o.selected ? 'selected' : ''} ${o.locked ? 'locked-out' : ''}"
+           style="--bd:${bg}" ${o.dataAttr || ''}>
+        <div class="gift-art">
+          ${item.mint ? `<span class="gift-mint">#${item.mint}</span>` : ''}
+          ${item.pinned ? `<span class="gift-pin">🔒</span>` : ''}
+          <span class="sym s1">${sym}</span><span class="sym s2">${sym}</span><span class="sym s3">${sym}</span>
+          <span class="em">${item.emoji}</span>
+        </div>
+        <div class="gift-name" title="${item.name}">${item.name}</div>
+        <div class="gift-traits" title="${traits}">${traits}</div>
+        <div class="gift-foot">
+          <span class="rar-pill rar-${rar}">${RARITY_LABELS[rar]}</span>
+          <span class="gift-price">${fmt(price)} ⭐</span>
+        </div>
+        ${o.actionsHtml || ''}
+      </div>
+    `;
+  }
+
+  // =========================================================================
+  // CASES & ROULETTE
+  // =========================================================================
+  function getActiveCase() {
+    return CASES.find((c) => c.id === activeCaseId) || CASES[0];
+  }
+
+  function rollBaseFromCase(cs) {
+    const allowedRars = Object.entries(cs.weights).filter(([rar]) => cs.pool.some((g) => g.rarity === rar));
+    const [rar] = weightedPick(allowedRars, (x) => x[1]);
+    const subset = cs.pool.filter((g) => g.rarity === rar);
+    return subset[Math.floor(Math.random() * subset.length)];
+  }
+
+  function renderCasesView() {
+    const grid = $('casesGrid');
+    grid.innerHTML = CASES.map((c) => `
+      <div class="case-card ${c.id === activeCaseId ? 'active' : ''}" style="--accent:${c.accent}" data-cid="${c.id}">
+        <div class="case-icon">${c.icon}</div>
+        <div class="case-name">${c.name}</div>
+        <div class="case-desc">${c.desc}</div>
+        <div class="case-price">${fmt(c.price)} ⭐</div>
+      </div>
+    `).join('');
+    grid.querySelectorAll('.case-card').forEach((el) => {
+      el.addEventListener('click', () => {
+        if (spinningCase) return;
+        activeCaseId = el.dataset.cid;
+        renderCasesView();
+      });
+    });
+
+    const cs = getActiveCase();
+    $('activeCaseTitle').textContent = `${cs.icon} ${cs.name}`;
+    $('activeCaseDesc').textContent = cs.desc;
+    const totalW = Object.values(cs.weights).reduce((a, b) => a + b, 0);
+    $('activeCaseOdds').innerHTML = Object.entries(cs.weights)
+      .map(([r, w]) => `<span class="odds-chip rar-${r}">${RARITY_LABELS[r]} ${((w / totalW) * 100).toFixed(1)}%</span>`)
+      .join('');
+    const totalCost = cs.price * multiOpenCount;
+    $('btnOpenCase').textContent = `🎰 Крутить ${multiOpenCount > 1 ? '×' + multiOpenCount + ' ' : ''}за ${fmt(totalCost)} ⭐`;
+
+    // Idle roulette strips
+    const stack = $('rouletteStack');
+    stack.innerHTML = '';
+    for (let i = 0; i < multiOpenCount; i++) {
+      const box = document.createElement('div');
+      box.className = 'roulette-box';
+      const needle = document.createElement('div');
+      needle.className = 'roulette-needle';
+      const track = document.createElement('div');
+      track.className = 'roulette-track';
+      track.id = 'rTrack_' + i;
+      for (let k = 0; k < 18; k++) {
+        const g = cs.pool[Math.floor(Math.random() * cs.pool.length)];
+        track.insertAdjacentHTML('beforeend', `
+          <div class="r-item rar-${g.rarity}">
+            <span class="em">${g.emoji}</span>
+            <span class="nm">${g.name}</span>
+            <span class="pr">${fmt(g.floor)} ⭐</span>
+          </div>`);
+      }
+      box.appendChild(needle);
+      box.appendChild(track);
+      stack.appendChild(box);
+    }
+
+    // Contents preview sorted by price desc
+    const sorted = [...cs.pool].sort((a, b) => b.floor - a.floor);
+    $('caseContentsCount').textContent = `${sorted.length} подарков в пуле`;
+    $('caseContentsGrid').innerHTML = sorted
+      .slice(0, 48)
+      .map((g) => giftCardHTML(g, {
+        dataAttr: `data-codex-gid="${g.id}"`,
+      }))
+      .join('');
+    $('caseContentsGrid').querySelectorAll('[data-codex-gid]').forEach((el) => {
+      el.addEventListener('click', () => openGiftDetailModal(el.dataset.codexGid));
+    });
+  }
+
+  function spinCase() {
+    if (spinningCase) return;
+    const cs = getActiveCase();
+    const n = multiOpenCount;
+    const cost = cs.price * n;
+    if (state.stars < cost) {
+      toast('Недостаточно ⭐! Жми «+Звёзды» сверху или продай подарки.', '#fb7185');
+      return;
+    }
+
+    spinningCase = true;
+    state.stars -= cost;
+    state.stats.totalWagered += cost;
+    state.stats.casesOpened += n;
+    updateHeader();
+    $('btnOpenCase').disabled = true;
+
+    const wins = [];
+    const fast = $('chkFastOpen').checked;
+    const winIdx = 38;
+    const totalCards = 48;
+    const itemStep = 124; // 116px card + 8px gap
+
+    const stack = $('rouletteStack');
+    stack.innerHTML = '';
+
+    for (let i = 0; i < n; i++) {
+      const base = rollBaseFromCase(cs);
+      const inst = rollGiftInstance(base);
+      wins.push(inst);
+
+      const box = document.createElement('div');
+      box.className = 'roulette-box';
+      const needle = document.createElement('div');
+      needle.className = 'roulette-needle';
+      const track = document.createElement('div');
+      track.className = 'roulette-track';
+
+      let html = '';
+      for (let k = 0; k < totalCards; k++) {
+        const g = k === winIdx ? inst : rollBaseFromCase(cs);
+        html += `<div class="r-item rar-${g.rarity}">
+          <span class="em">${g.emoji}</span>
+          <span class="nm">${g.name}</span>
+          <span class="pr">${fmt(k === winIdx ? inst.price : g.floor)} ⭐</span>
+        </div>`;
+      }
+      track.innerHTML = html;
+      box.appendChild(needle);
+      box.appendChild(track);
+      stack.appendChild(box);
+
+      if (!fast) {
+        const boxW = box.getBoundingClientRect().width || 700;
+        const jitter = rand(-40, 40);
+        const targetX = -(12 + winIdx * itemStep + 58 - boxW * 0.5 + jitter);
+        const dur = 3900 + i * 320;
+        const t0 = performance.now();
+        let lastTickIdx = -1;
+        function anim(now) {
+          const p = Math.min(1, (now - t0) / dur);
+          const ease = 1 - Math.pow(1 - p, 4);
+          const x = targetX * ease;
+          track.style.transform = `translate3d(${x}px,0,0)`;
+          if (i === 0) {
+            const curIdx = Math.floor((-x + boxW * 0.5 - 12) / itemStep);
+            if (curIdx !== lastTickIdx) {
+              lastTickIdx = curIdx;
+              beep(640 + Math.random() * 140, 0.028, 'sine', 0.025);
+            }
+          }
+          if (p < 1) requestAnimationFrame(anim);
+        }
+        requestAnimationFrame(anim);
+      } else {
+        const boxW = box.getBoundingClientRect().width || 700;
+        const targetX = -(12 + winIdx * itemStep + 58 - boxW * 0.5);
+        track.style.transform = `translate3d(${targetX}px,0,0)`;
+      }
+    }
+
+    const doneDelay = fast ? 180 : 4100 + (n - 1) * 320;
+    setTimeout(() => {
+      wins.forEach(grantItem);
+      spinningCase = false;
+      $('btnOpenCase').disabled = false;
+      updateHeader();
+
+      const maxRar = Math.max(...wins.map((w) => RARITY_ORDER[w.rarity] || 0));
+      const totalVal = wins.reduce((a, b) => a + b.price, 0);
+      playWinFanfare(maxRar);
+      if (maxRar >= 3) burstConfetti(maxRar >= 5 ? 160 : maxRar >= 4 ? 110 : 60);
+
+      showModal(
+        maxRar >= 5 ? '🦄 МИФИЧЕСКИЙ ДРОП!' : maxRar >= 4 ? '👑 ЛЕГЕНДАРНЫЙ ДРОП!' : '🎉 Твой дроп!',
+        `<div class="modal-wins">${wins.map((w) => giftCardHTML(w)).join('')}</div>
+         <div class="panel-sub" style="text-align:center;font-family:var(--mono);margin-top:6px;">
+           Стоимость дропа: <b style="color:var(--star)">${fmt(totalVal)} ⭐</b> (вложено ${fmt(cost)} ⭐)
+         </div>`,
+        [
+          {
+            label: `Продать всё (+${fmt(totalVal)} ⭐)`,
+            cls: 'btn-danger',
+            onClick: () => {
+              const ids = new Set(wins.map((w) => w.uid));
+              state.inventory = state.inventory.filter((x) => !ids.has(x.uid));
+              state.stars += totalVal;
+              saveState(); updateHeader();
+              toast(`Продано за ${fmt(totalVal)} ⭐`);
+            },
+          },
+          { label: 'Забрать в инвентарь', cls: 'btn-green' },
+        ]
+      );
+    }, doneDelay);
+  }
+
+  // =========================================================================
+  // UPGRADER
+  // =========================================================================
+  function getUpgradeParams() {
+    const stakeItem = state.inventory.find((x) => x.uid === upgSelectedUid) || null;
+    const extra = Math.max(0, Math.min(state.stars, parseInt($('upgExtraStars').value || '0', 10) || 0));
+    const stakeTotal = (stakeItem ? stakeItem.price : 0) + extra;
+    const targetBase = BY_ID.get(upgTargetGid) || null;
+    const targetVal = targetBase ? targetBase.floor : 0;
+    let chance = 0;
+    if (stakeTotal > 0 && targetVal > stakeTotal * 1.02) {
+      chance = Math.max(1, Math.min(82, (stakeTotal / targetVal) * 94));
+    }
+    return { stakeItem, extra, stakeTotal, targetBase, targetVal, chance };
+  }
+
+  function drawUpgradeWheel(angleRad, chancePct) {
+    const cv = $('upgCanvas');
+    const ctx = cv.getContext('2d');
+    const W = cv.width, H = cv.height;
+    const cx = W * 0.5, cy = H * 0.5, r = 98;
+    ctx.clearRect(0, 0, W, H);
+
+    // Background track
+    ctx.lineWidth = 22;
+    ctx.strokeStyle = '#1d2940';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+    // Win arc (green at top starting -PI/2)
+    const span = (Math.max(0, Math.min(100, chancePct)) / 100) * Math.PI * 2;
+    ctx.strokeStyle = '#22c55e';
+    ctx.beginPath(); ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + span); ctx.stroke();
+
+    // Inner circle
+    ctx.fillStyle = '#0c1424';
+    ctx.beginPath(); ctx.arc(cx, cy, r - 20, 0, Math.PI * 2); ctx.strokeStyle = '#263858'; ctx.lineWidth = 2; ctx.fill(); ctx.stroke();
+
+    // Needle pointer orbiting outside ring
+    const nx = cx + Math.cos(angleRad - Math.PI / 2) * (r + 2);
+    const ny = cy + Math.sin(angleRad - Math.PI / 2) * (r + 2);
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.arc(nx, ny, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#080c14'; ctx.lineWidth = 2.5; ctx.stroke();
+
+    // Center text
+    ctx.fillStyle = '#eef4ff';
+    ctx.font = '800 28px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(chancePct.toFixed(1) + '%', cx, cy - 4);
+    ctx.fillStyle = '#8ea3c2';
+    ctx.font = '600 11px ' + getComputedStyle(document.body).fontFamily;
+    ctx.fillText('ШАНС', cx, cy + 20);
+  }
+
+  function renderUpgrader() {
+    const p = getUpgradeParams();
+    $('upgStakePreview').innerHTML = p.stakeItem
+      ? giftCardHTML(p.stakeItem)
+      : (p.extra > 0 ? `<div style="font-size:36px;">⭐</div><b>${fmt(p.extra)} ⭐</b>` : 'Выбери подарок или звёзды');
+    $('upgTargetPreview').innerHTML = p.targetBase ? giftCardHTML(p.targetBase) : 'Выбери целевой подарок';
+    $('upgStakeTotal').textContent = `${fmt(p.stakeTotal)} ⭐`;
+    $('upgTargetVal').textContent = `${fmt(p.targetVal)} ⭐`;
+    $('upgChance').textContent = `${p.chance.toFixed(1)}%`;
+    $('btnSpinUpgrade').disabled = upgSpinning || p.chance <= 0;
+    drawUpgradeWheel(upgAngle, p.chance);
+
+    // Inv picker
+    const invP = $('upgInvPicker');
+    if (state.inventory.length === 0) {
+      invP.innerHTML = '<div class="panel-sub" style="padding:12px;">Инвентарь пуст — можно поставить только ⭐ звёзды или открыть кейс.</div>';
+    } else {
+      invP.innerHTML = [...state.inventory]
+        .sort((a, b) => b.price - a.price)
+        .slice(0, 60)
+        .map((it) => giftCardHTML(it, { selected: it.uid === upgSelectedUid, dataAttr: `data-uinv="${it.uid}"` }))
+        .join('');
+      invP.querySelectorAll('[data-uinv]').forEach((el) => {
+        el.addEventListener('click', () => {
+          if (upgSpinning) return;
+          upgSelectedUid = upgSelectedUid === el.dataset.uinv ? null : el.dataset.uinv;
+          renderUpgrader();
+        });
+      });
+    }
+
+    // Target picker
+    const q = ($('upgSearch').value || '').toLowerCase().trim();
+    const list = CATALOG.filter((g) => !q || g.name.toLowerCase().includes(q)).sort((a, b) => a.floor - b.floor);
+    const tp = $('upgTargetPicker');
+    tp.innerHTML = list.map((g) => giftCardHTML(g, { selected: g.id === upgTargetGid, dataAttr: `data-utgt="${g.id}"` })).join('');
+    tp.querySelectorAll('[data-utgt]').forEach((el) => {
+      el.addEventListener('click', () => {
+        if (upgSpinning) return;
+        upgTargetGid = el.dataset.utgt;
+        renderUpgrader();
+      });
+    });
+  }
+
+  function runUpgrade() {
+    const p = getUpgradeParams();
+    if (upgSpinning || p.chance <= 0) return;
+    upgSpinning = true;
+    $('btnSpinUpgrade').disabled = true;
+    $('upgResultTxt').textContent = 'Крутится колесо...';
+
+    // Deduct stake immediately
+    if (p.stakeItem) state.inventory = state.inventory.filter((x) => x.uid !== p.stakeItem.uid);
+    state.stars -= p.extra;
+    state.stats.totalWagered += p.stakeTotal;
+    saveState(); updateHeader();
+
+    const rollPct = Math.random() * 100;
+    const won = rollPct < p.chance;
+    const stopNorm = rollPct / 100; // 0..1 around circle
+    const finalAngle = Math.PI * 2 * 5 + stopNorm * Math.PI * 2;
+    const t0 = performance.now();
+    const dur = 3200;
+
+    function anim(now) {
+      const k = Math.min(1, (now - t0) / dur);
+      const ease = 1 - Math.pow(1 - k, 4);
+      upgAngle = finalAngle * ease;
+      drawUpgradeWheel(upgAngle, p.chance);
+      if (k < 1) return requestAnimationFrame(anim);
+
+      upgSpinning = false;
+      upgSelectedUid = null;
+      if (won) {
+        const inst = rollGiftInstance(p.targetBase);
+        grantItem(inst);
+        state.stats.upgradesWon++;
+        saveState();
+        playWinFanfare(RARITY_ORDER[inst.rarity] || 3);
+        burstConfetti(100);
+        $('upgResultTxt').innerHTML = `<span style="color:var(--green)">✅ УСПЕХ! Выигран ${inst.name} (${fmt(inst.price)} ⭐)</span>`;
+        toast(`Апгрейд прошёл! ${inst.emoji} ${inst.name}`, '#22c55e');
+      } else {
+        state.stats.upgradesLost++;
+        saveState();
+        beep(150, 0.35, 'sawtooth', 0.08);
+        $('upgResultTxt').innerHTML = `<span style="color:var(--red)">❌ Мимо (${rollPct.toFixed(1)}% при шансе ${p.chance.toFixed(1)}%)</span>`;
+        toast('Апгрейд не зашёл — повезёт в следующий раз!', '#fb7185');
+      }
+      updateHeader();
+      renderUpgrader();
+    }
+    requestAnimationFrame(anim);
+  }
+
+  // =========================================================================
+  // CRASH GAME
+  // =========================================================================
+  function genCrashPoint() {
+    // Classic fair-style heavy-tail curve (~4% house edge)
+    const r = Math.random();
+    if (r < 0.04) return 1.00;
+    return Math.max(1.01, Math.min(120, Math.floor((0.96 / (1 - r)) * 100) / 100));
+  }
+
+  function renderCrashHistory() {
+    $('crashHistory').innerHTML = state.crashHistory.slice(0, 14).map((m) => {
+      const cls = m >= 5 ? 'mega' : m >= 2 ? 'hi' : 'low';
+      return `<span class="h-chip ${cls}">${m.toFixed(2)}×</span>`;
+    }).join('');
+  }
+
+  function drawCrashCurve(mult, crashed, won) {
+    const cv = $('crashCanvas');
+    const rect = cv.getBoundingClientRect();
+    if (rect.width < 20) return;
+    cv.width = rect.width * (window.devicePixelRatio || 1);
+    cv.height = rect.height * (window.devicePixelRatio || 1);
+    const ctx = cv.getContext('2d');
+    const dpr = window.devicePixelRatio || 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = rect.width, H = rect.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Subtle grid
+    ctx.strokeStyle = 'rgba(56,189,248,0.08)';
+    for (let x = 40; x < W; x += 60) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 40; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+    const tNorm = Math.min(1, Math.log(Math.max(1, mult)) / Math.log(12));
+    const endX = 36 + (W - 90) * tNorm;
+    const endY = H - 34 - (H - 84) * Math.pow(tNorm, 0.78);
+
+    const col = crashed ? '#fb7185' : won ? '#22c55e' : '#38bdf8';
+    ctx.fillStyle = col + '22';
+    ctx.beginPath();
+    ctx.moveTo(36, H - 34);
+    ctx.quadraticCurveTo(36 + (endX - 36) * 0.65, H - 34, endX, endY);
+    ctx.lineTo(endX, H - 34);
+    ctx.closePath(); ctx.fill();
+
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(36, H - 34);
+    ctx.quadraticCurveTo(36 + (endX - 36) * 0.65, H - 34, endX, endY);
+    ctx.stroke();
+
+    ctx.font = '28px ' + getComputedStyle(document.body).fontFamily;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(crashed ? '💥' : '🚀', endX, endY - 4);
+  }
+
+  function startCrash() {
+    if (crashRunning) return;
+    const bet = Math.max(10, Math.round(parseFloat($('crashBet').value || '100') || 100));
+    if (state.stars < bet) { toast('Недостаточно ⭐ для ставки!', '#fb7185'); return; }
+    state.stars -= bet;
+    state.stats.totalWagered += bet;
+    saveState(); updateHeader();
+
+    crashBetAmt = bet;
+    crashAutoVal = Math.max(0, parseFloat($('crashAuto').value || '0') || 0);
+    crashPoint = genCrashPoint();
+    crashCurMult = 1.0;
+    crashRunning = true;
+    crashStartT = performance.now();
+
+    $('btnCrashStart').classList.add('hidden');
+    $('btnCrashCashout').classList.remove('hidden');
+    $('crashMult').className = 'crash-mult';
+    $('crashStatus').textContent = 'Ракета летит! Жми «Забрать»!';
+
+    function tick(now) {
+      const elapsed = (now - crashStartT) / 1000;
+      crashCurMult = Math.exp(0.115 * elapsed * (1 + elapsed * 0.08));
+      if (crashAutoVal >= 1.05 && crashCurMult >= crashAutoVal && crashAutoVal <= crashPoint) {
+        cashoutCrash(crashAutoVal);
+        return;
+      }
+      if (crashCurMult >= crashPoint) {
+        crashRunning = false;
+        $('crashMult').textContent = crashPoint.toFixed(2) + '×';
+        $('crashMult').className = 'crash-mult boom';
+        drawCrashCurve(crashPoint, true, false);
+        $('btnCrashStart').classList.remove('hidden');
+        $('btnCrashCashout').classList.add('hidden');
+        $('crashStatus').textContent = `💥 Краш на ${crashPoint.toFixed(2)}× (−${fmt(crashBetAmt)} ⭐)`;
+        state.crashHistory.unshift(crashPoint);
+        state.crashHistory = state.crashHistory.slice(0, 15);
+        saveState(); renderCrashHistory();
+        beep(110, 0.4, 'sawtooth', 0.09);
+        return;
+      }
+      $('crashMult').textContent = crashCurMult.toFixed(2) + '×';
+      $('btnCrashCashout').textContent = `💰 Забрать ${fmt(crashBetAmt * crashCurMult)} ⭐`;
+      drawCrashCurve(crashCurMult, false, false);
+      crashRAF = requestAnimationFrame(tick);
+    }
+    crashRAF = requestAnimationFrame(tick);
+  }
+
+  function cashoutCrash(forcedMult) {
+    if (!crashRunning) return;
+    crashRunning = false;
+    cancelAnimationFrame(crashRAF);
+    const m = forcedMult || crashCurMult;
+    const win = Math.round(crashBetAmt * m);
+    state.stars += win;
+    state.stats.totalWon += win;
+    state.stats.crashWins++;
+    if (m > state.stats.bestCrash) state.stats.bestCrash = m;
+    if (win > state.stats.biggestWin) state.stats.biggestWin = win;
+    addXP(15 + Math.round(m * 6));
+    state.crashHistory.unshift(crashPoint);
+    state.crashHistory = state.crashHistory.slice(0, 15);
+    checkAchievements();
+    saveState(); updateHeader(); renderCrashHistory();
+
+    $('crashMult').textContent = m.toFixed(2) + '×';
+    $('crashMult').className = 'crash-mult win';
+    drawCrashCurve(m, false, true);
+    $('btnCrashStart').classList.remove('hidden');
+    $('btnCrashCashout').classList.add('hidden');
+    $('crashStatus').textContent = `✅ Забрал ${fmt(win)} ⭐ на ${m.toFixed(2)}× (краш был бы на ${crashPoint.toFixed(2)}×)`;
+    playWinFanfare(m >= 5 ? 5 : 3);
+    if (m >= 4) burstConfetti(90);
+  }
+
+  // =========================================================================
+  // MINES 5x5
+  // =========================================================================
+  function minesMultiplier(revealedCount, numMines) {
+    if (revealedCount <= 0) return 1.0;
+    let p = 1.0;
+    for (let i = 0; i < revealedCount; i++) {
+      p *= (25 - numMines - i) / (25 - i);
+    }
+    return Math.max(1.01, (0.96 / p));
+  }
+
+  function renderMinesGrid(revealAll) {
+    const grid = $('minesGrid');
+    let html = '';
+    for (let i = 0; i < 25; i++) {
+      const isRev = minesRevealed.has(i);
+      const isMine = minesSet.has(i);
+      let cls = 'mine-cell';
+      let txt = '❓';
+      let dis = !minesActive || isRev;
+      if (isRev && !isMine) { cls += ' safe'; txt = '⭐'; }
+      else if (isRev && isMine) { cls += ' boom'; txt = '💣'; }
+      else if (revealAll && isMine) { cls += ' dim'; txt = '💣'; dis = true; }
+      else if (revealAll && !isMine) { cls += ' dim'; txt = '⭐'; dis = true; }
+      html += `<button class="${cls}" data-mcell="${i}" ${dis ? 'disabled' : ''}>${txt}</button>`;
+    }
+    grid.innerHTML = html;
+    grid.querySelectorAll('[data-mcell]').forEach((b) => {
+      b.addEventListener('click', () => clickMineCell(parseInt(b.dataset.mcell, 10)));
+    });
+    const mult = minesMultiplier(minesRevealed.size, minesTotal);
+    $('minesMultInfo').textContent = `Множитель: ${mult.toFixed(2)}× (${fmt(minesBetAmt * mult)} ⭐)`;
+    if (minesActive && minesRevealed.size > 0) {
+      $('btnMinesCashout').textContent = `💰 Забрать ${fmt(minesBetAmt * mult)} ⭐`;
+    }
+  }
+
+  function startMines() {
+    const bet = Math.max(10, Math.round(parseFloat($('minesBet').value || '100') || 100));
+    const cnt = Math.max(1, Math.min(24, parseInt($('minesCount').value || '5', 10) || 5));
+    if (state.stars < bet) { toast('Недостаточно ⭐ для ставки!', '#fb7185'); return; }
+    state.stars -= bet;
+    state.stats.totalWagered += bet;
+    saveState(); updateHeader();
+
+    minesBetAmt = bet;
+    minesTotal = cnt;
+    minesActive = true;
+    minesSet.clear();
+    minesRevealed.clear();
+    while (minesSet.size < cnt) minesSet.add(Math.floor(Math.random() * 25));
+    $('btnMinesStart').classList.add('hidden');
+    $('btnMinesCashout').classList.remove('hidden');
+    $('btnMinesCashout').disabled = true;
+    $('minesStatus').textContent = `На поле ${cnt} мин. Открой безопасную клетку!`;
+    renderMinesGrid(false);
+  }
+
+  function clickMineCell(idx) {
+    if (!minesActive || minesRevealed.has(idx)) return;
+    minesRevealed.add(idx);
+    if (minesSet.has(idx)) {
+      minesActive = false;
+      $('btnMinesStart').classList.remove('hidden');
+      $('btnMinesCashout').classList.add('hidden');
+      $('minesStatus').textContent = `💣 Бабах! Потеряно ${fmt(minesBetAmt)} ⭐`;
+      beep(120, 0.35, 'sawtooth', 0.09);
+      renderMinesGrid(true);
+      return;
+    }
+    beep(540 + minesRevealed.size * 50, 0.08, 'triangle', 0.05);
+    $('btnMinesCashout').disabled = false;
+    if (minesRevealed.size >= 25 - minesTotal) {
+      cashoutMines();
+      return;
+    }
+    renderMinesGrid(false);
+  }
+
+  function cashoutMines() {
+    if (!minesActive || minesRevealed.size === 0) return;
+    const mult = minesMultiplier(minesRevealed.size, minesTotal);
+    const win = Math.round(minesBetAmt * mult);
+    minesActive = false;
+    state.stars += win;
+    state.stats.totalWon += win;
+    state.stats.minesWon++;
+    if (win > state.stats.biggestWin) state.stats.biggestWin = win;
+    addXP(12 + minesRevealed.size * 5);
+    checkAchievements(); saveState(); updateHeader();
+    $('btnMinesStart').classList.remove('hidden');
+    $('btnMinesCashout').classList.add('hidden');
+    $('minesStatus').textContent = `✅ Победа! Забрал ${fmt(win)} ⭐ (${mult.toFixed(2)}×)`;
+    playWinFanfare(mult >= 3 ? 4 : 2);
+    if (mult >= 3) burstConfetti(70);
+    renderMinesGrid(true);
+  }
+
+  // =========================================================================
+  // CONTRACTS / CRAFT
+  // =========================================================================
+  function renderContracts() {
+    // Clean stale uids
+    const invMap = new Map(state.inventory.map((x) => [x.uid, x]));
+    for (const id of [...craftSelectedUids]) {
+      if (!invMap.has(id) || invMap.get(id).pinned) craftSelectedUids.delete(id);
+    }
+    const selItems = [...craftSelectedUids].map((id) => invMap.get(id));
+    const sum = selItems.reduce((a, b) => a + b.price, 0);
+    $('ctCount').textContent = `${selItems.length}/10`;
+    $('ctSum').textContent = `${fmt(sum)} ⭐`;
+    $('btnCtCraft').disabled = selItems.length < 3;
+    $('ctRangeInfo').textContent = selItems.length >= 3
+      ? `Ожидаемый диапазон крафта: ${fmt(sum * 0.45)} ⭐ .. ${fmt(sum * 2.8)} ⭐ (редкий шанс на ×3.5!)`
+      : 'Добавь минимум 3 незакреплённых подарка из инвентаря.';
+
+    const grid = $('ctInvGrid');
+    const avail = state.inventory.filter((x) => !x.pinned).sort((a, b) => a.price - b.price);
+    if (avail.length === 0) {
+      grid.innerHTML = '<div class="panel-sub" style="padding:14px;">Нет доступных подарков. Открой кейсы!</div>';
+      return;
+    }
+    grid.innerHTML = avail.map((it) => giftCardHTML(it, {
+      selected: craftSelectedUids.has(it.uid),
+      dataAttr: `data-ct="${it.uid}"`,
+    })).join('');
+    grid.querySelectorAll('[data-ct]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = el.dataset.ct;
+        if (craftSelectedUids.has(id)) craftSelectedUids.delete(id);
+        else if (craftSelectedUids.size < 10) craftSelectedUids.add(id);
+        renderContracts();
+      });
+    });
+  }
+
+  function runContract() {
+    if (craftSelectedUids.size < 3) return;
+    const invMap = new Map(state.inventory.map((x) => [x.uid, x]));
+    const used = [...craftSelectedUids].map((id) => invMap.get(id)).filter(Boolean);
+    const sum = used.reduce((a, b) => a + b.price, 0);
+    state.inventory = state.inventory.filter((x) => !craftSelectedUids.has(x.uid));
+    craftSelectedUids.clear();
+
+    // Target multiplier distribution around 0.96x avg with juicy jackpot tail!
+    const r = Math.random();
+    const mult = r < 0.04 ? rand(2.2, 3.6) : r < 0.22 ? rand(1.25, 2.2) : r < 0.65 ? rand(0.70, 1.25) : rand(0.40, 0.70);
+    const targetVal = sum * mult;
+    // Pick closest catalog item around targetVal
+    const sorted = [...CATALOG].sort((a, b) => Math.abs(a.floor - targetVal) - Math.abs(b.floor - targetVal));
+    const pool = sorted.slice(0, 6);
+    const base = pool[Math.floor(Math.random() * pool.length)];
+    const out = rollGiftInstance(base);
+    grantItem(out);
+    state.stats.crafts++;
+    saveState(); updateHeader(); renderContracts();
+
+    playWinFanfare(RARITY_ORDER[out.rarity] || 2);
+    if (out.price >= sum * 1.3) burstConfetti(100);
+    showModal('⚗️ Результат крафта!', `<div class="modal-wins">${giftCardHTML(out)}</div>
+      <div class="panel-sub" style="text-align:center;font-family:var(--mono);">
+        Потрачено: ${fmt(sum)} ⭐ → Получено: <b style="color:var(--star)">${fmt(out.price)} ⭐</b>
+      </div>`);
+  }
+
+  // =========================================================================
+  // INVENTORY & CODEX
+  // =========================================================================
+  function renderInventory() {
+    const rarF = $('invFilterRar').value;
+    const sortF = $('invSort').value;
+    let items = [...state.inventory];
+    if (rarF !== 'all') items = items.filter((x) => x.rarity === rarF);
+    if (sortF === 'priceDesc') items.sort((a, b) => b.price - a.price);
+    else if (sortF === 'priceAsc') items.sort((a, b) => a.price - b.price);
+    else if (sortF === 'newest') items.sort((a, b) => b.acquiredAt - a.acquiredAt);
+    else if (sortF === 'mintAsc') items.sort((a, b) => (a.mint || 9999999) - (b.mint || 9999999));
+
+    const totalSum = state.inventory.reduce((a, b) => a + b.price, 0);
+    $('invSummary').textContent = `${state.inventory.length} шт. • Общая стоимость: ${fmt(totalSum)} ⭐ (${fmtTon(totalSum / TON_RATE)} TON)`;
+
+    const grid = $('invGrid');
+    if (items.length === 0) {
+      grid.innerHTML = '<div class="panel-sub" style="padding:18px;">Пусто! Открой кейсы или смени фильтр.</div>';
+      return;
+    }
+    grid.innerHTML = items.map((it) => giftCardHTML(it, {
+      actionsHtml: `<div class="gift-actions">
+        <button class="btn btn-xs" data-pin="${it.uid}" title="Закрепить/открепить">${it.pinned ? '🔓' : '🔒'}</button>
+        <button class="btn btn-danger btn-xs" data-sell="${it.uid}" ${it.pinned ? 'disabled' : ''}>Продать</button>
+      </div>`,
+    })).join('');
+
+    grid.querySelectorAll('[data-pin]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = state.inventory.find((x) => x.uid === b.dataset.pin);
+        if (it) { it.pinned = !it.pinned; saveState(); renderInventory(); }
+      });
+    });
+    grid.querySelectorAll('[data-sell]').forEach((b) => {
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = state.inventory.find((x) => x.uid === b.dataset.sell);
+        if (!it || it.pinned) return;
+        state.inventory = state.inventory.filter((x) => x.uid !== it.uid);
+        state.stars += it.price;
+        beep(820, 0.06, 'sine', 0.04);
+        saveState(); updateHeader(); renderInventory();
+      });
+    });
+  }
+
+  function renderCodex() {
+    const q = ($('codexSearch').value || '').toLowerCase().trim();
+    const tp = $('codexType').value;
+    const rar = $('codexRar').value;
+    const own = $('codexOwned').value;
+    const sort = $('codexSort').value;
+    const discSet = new Set(state.discovered);
+
+    let list = CATALOG.filter((g) => {
+      if (q && !g.name.toLowerCase().includes(q) && !(g.drop || '').toLowerCase().includes(q)) return false;
+      if (tp !== 'all' && g.type !== tp) return false;
+      if (rar !== 'all' && g.rarity !== rar) return false;
+      if (own === 'owned' && !discSet.has(g.slug)) return false;
+      if (own === 'missing' && discSet.has(g.slug)) return false;
+      return true;
+    });
+
+    if (sort === 'priceDesc') list.sort((a, b) => b.floor - a.floor);
+    else if (sort === 'issuedAsc') list.sort((a, b) => (a.issued || 9999999) - (b.issued || 9999999));
+    else if (sort === 'nameAsc') list.sort((a, b) => a.name.localeCompare(b.name));
+
+    const pct = (state.discovered.length / CATALOG.length) * 100;
+    $('codexProgressText').textContent = `Открыто: ${state.discovered.length} / ${CATALOG.length} (${pct.toFixed(1)}%) • Показано: ${list.length}`;
+    $('codexBar').style.width = `${pct}%`;
+
+    const grid = $('codexGrid');
+    grid.innerHTML = list.map((g) => giftCardHTML(g, {
+      locked: !discSet.has(g.slug),
+      dataAttr: `data-cgid="${g.id}"`,
+    })).join('');
+    grid.querySelectorAll('[data-cgid]').forEach((el) => {
+      el.addEventListener('click', () => openGiftDetailModal(el.dataset.cgid));
+    });
+  }
+
+  function openGiftDetailModal(gid) {
+    const g = BY_ID.get(gid);
+    if (!g) return;
+    const owned = state.inventory.filter((x) => x.slug === g.slug);
+    const typeLbl = g.type === 'nft' ? 'Коллекционный NFT' : g.type === 'limited' ? 'Лимитированный' : 'Обычный';
+    showModal(
+      `${g.emoji} ${g.name}`,
+      `<div style="display:grid;grid-template-columns:160px 1fr;gap:14px;align-items:center;">
+         ${giftCardHTML(g)}
+         <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;">
+           <div>Тип: <b>${typeLbl}</b></div>
+           <div>Редкость: <span class="rar-pill rar-${g.rarity}">${RARITY_LABELS[g.rarity]}</span></div>
+           <div>Стартовая цена: <b>${fmt(g.stars)} ⭐</b></div>
+           <div>Игровой floor: <b style="color:var(--star)">${fmt(g.floor)} ⭐ (${fmtTon(g.floor / TON_RATE)} TON)</b></div>
+           <div>Тираж / выпущено: <b>${g.issued ? fmt(g.issued) + ' шт.' : (g.supply ? fmt(g.supply) + ' шт.' : 'безлимитный')}</b></div>
+           <div>Дроп / дата: <b>${g.drop} • ${g.release}</b></div>
+           <div>В инвентаре сейчас: <b>${owned.length} шт.</b></div>
+           ${g.fragmentUrl ? `<div><a href="${g.fragmentUrl}" target="_blank" rel="noopener" style="color:var(--tg)">Открыть коллекцию на Fragment ↗</a></div>` : ''}
+         </div>
+       </div>`,
+      [
+        {
+          label: 'Выбрать целью в Апгрейде',
+          cls: 'btn-primary',
+          onClick: () => {
+            upgTargetGid = g.id;
+            switchView('upgrader');
+          },
+        },
+        { label: 'Закрыть' },
+      ]
+    );
+  }
+
+  // =========================================================================
+  // PROFILE, STATS, ACHIEVEMENTS & SAVES
+  // =========================================================================
+  function renderProfile() {
+    const s = state.stats;
+    const net = s.totalWon - s.totalWagered;
+    $('statsGrid').innerHTML = [
+      ['Кейсов открыто', fmt(s.casesOpened)],
+      ['NFT выбито', fmt(s.nftsDropped)],
+      ['Крупнейший дроп', fmt(s.biggestWin) + ' ⭐'],
+      ['Лучший Краш', s.bestCrash.toFixed(2) + '×'],
+      ['Апгрейдов (вин/луз)', `${s.upgradesWon} / ${s.upgradesLost}`],
+      ['Крафтов', fmt(s.crafts)],
+      ['Всего поставлено', fmt(s.totalWagered) + ' ⭐'],
+      ['Игровой профит', (net >= 0 ? '+' : '') + fmt(net) + ' ⭐'],
+    ].map(([k, v]) => `<div class="stat-box"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+
+    // Save slots
+    const sg = $('slotsGrid');
+    sg.innerHTML = [1, 2, 3].map((slot) => {
+      const data = slot === activeSlot ? state : loadSlot(slot);
+      const exists = !!localStorage.getItem(SAVE_PREFIX + slot) || slot === activeSlot;
+      const dt = exists ? new Date(data.updatedAt || Date.now()).toLocaleString('ru-RU') : 'Пустой слот';
+      return `
+        <div class="slot-card ${slot === activeSlot ? 'active' : ''}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>Слот #${slot} ${slot === activeSlot ? '• АКТИВНЫЙ' : ''}</strong>
+          </div>
+          <div class="panel-sub" style="font-family:var(--mono);">
+            ⭐ ${fmt(data.stars)} • 💎 ${fmtTon(data.ton)}<br>
+            🎒 ${data.inventory.length} шт. • 📖 ${data.discovered.length}/${CATALOG.length}<br>
+            🕒 ${dt}
+          </div>
+          <button class="btn btn-sm ${slot === activeSlot ? 'btn-primary' : ''}" data-slot="${slot}" ${slot === activeSlot ? 'disabled' : ''}>
+            ${slot === activeSlot ? 'Выбран' : 'Загрузить слот'}
+          </button>
+        </div>`;
+    }).join('');
+    sg.querySelectorAll('[data-slot]').forEach((b) => {
+      b.addEventListener('click', () => {
+        saveState();
+        activeSlot = parseInt(b.dataset.slot, 10);
+        state = loadSlot(activeSlot);
+        saveState();
+        updateHeader();
+        renderAllCurrent();
+        toast(`Загружен слот #${activeSlot}!`, '#2aabee');
+      });
+    });
+
+    // Achievements
+    $('achSummary').textContent = `${state.achievements.length} / ${ACHIEVEMENTS.length}`;
+    $('achGrid').innerHTML = ACHIEVEMENTS.map((a) => {
+      const done = state.achievements.includes(a.id);
+      return `<div class="ach-card ${done ? 'done' : ''}">
+        <div class="ic">${a.icon}</div>
+        <div>
+          <div class="t">${a.title}</div>
+          <div class="d">${a.desc} • +${fmt(a.reward)} ⭐</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  function encodeSaveB64() {
+    const json = JSON.stringify(state);
+    return btoa(unescape(encodeURIComponent(json)));
+  }
+  function decodeSaveB64(str) {
+    const json = decodeURIComponent(escape(atob(str.trim())));
+    const parsed = JSON.parse(json);
+    if (typeof parsed.stars !== 'number' || !Array.isArray(parsed.inventory)) {
+      throw new Error('Invalid save');
+    }
+    return Object.assign(createFreshState('Слот ' + activeSlot), parsed, {
+      stats: Object.assign(createFreshState().stats, parsed.stats || {}),
+    });
+  }
+
+  // =========================================================================
+  // VIEW SWITCHING & BINDINGS
+  // =========================================================================
+  function switchView(v) {
+    currentView = v;
+    document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.view === v));
+    document.querySelectorAll('.view').forEach((p) => p.classList.toggle('active', p.id === 'view-' + v));
+    renderAllCurrent();
+  }
+
+  function renderAllCurrent() {
+    if (currentView === 'cases') renderCasesView();
+    else if (currentView === 'upgrader') renderUpgrader();
+    else if (currentView === 'crash') { renderCrashHistory(); drawCrashCurve(crashCurMult, false, false); }
+    else if (currentView === 'mines') renderMinesGrid(!minesActive && minesRevealed.size > 0);
+    else if (currentView === 'contracts') renderContracts();
+    else if (currentView === 'inventory') renderInventory();
+    else if (currentView === 'codex') renderCodex();
+    else if (currentView === 'profile') renderProfile();
+  }
+
+  function bindAll() {
+    document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchView(b.dataset.view)));
+    $('btnCloseModal').addEventListener('click', closeModal);
+    $('modalBackdrop').addEventListener('click', (e) => { if (e.target === $('modalBackdrop')) closeModal(); });
+
+    $('btnSound').addEventListener('click', () => {
+      state.muted = !state.muted; saveState(); updateHeader();
+    });
+
+    $('btnDaily').addEventListener('click', () => {
+      const now = Date.now();
+      const cool = 20 * 3600 * 1000;
+      if (now - (state.lastDailyAt || 0) < cool) {
+        const hrs = Math.ceil((cool - (now - state.lastDailyAt)) / 3600000);
+        toast(`Бонус уже получен! Следующий через ~${hrs} ч.`, '#fbbf24');
+        return;
+      }
+      state.dailyStreak = now - (state.lastDailyAt || 0) < 48 * 3600 * 1000 ? (state.dailyStreak || 0) + 1 : 1;
+      const reward = 500 + Math.min(7, state.dailyStreak) * 250;
+      state.stars += reward;
+      state.lastDailyAt = now;
+      saveState(); updateHeader();
+      playWinFanfare(4); burstConfetti(60);
+      toast(`🎁 Ежедневный бонус (день ${state.dailyStreak}): +${fmt(reward)} ⭐!`, '#fbbf24');
+    });
+
+    $('btnFaucet').addEventListener('click', () => {
+      const add = state.stars < 500 ? 1500 : 1000;
+      state.stars += add;
+      saveState(); updateHeader();
+      beep(660, 0.1, 'triangle', 0.05);
+      toast(`Бот начислил +${fmt(add)} виртуальных ⭐!`, '#22c55e');
+    });
+
+    // Cases
+    document.querySelectorAll('#multiOpenSeg .seg').forEach((b) => {
+      b.addEventListener('click', () => {
+        if (spinningCase) return;
+        multiOpenCount = parseInt(b.dataset.n, 10);
+        document.querySelectorAll('#multiOpenSeg .seg').forEach((x) => x.classList.toggle('active', x === b));
+        renderCasesView();
+      });
+    });
+    $('btnOpenCase').addEventListener('click', spinCase);
+
+    // Upgrader
+    $('upgExtraStars').addEventListener('input', renderUpgrader);
+    $('btnUpgMaxStars').addEventListener('click', () => { $('upgExtraStars').value = Math.floor(state.stars); renderUpgrader(); });
+    $('upgSearch').addEventListener('input', renderUpgrader);
+    $('btnSpinUpgrade').addEventListener('click', runUpgrade);
+    document.querySelectorAll('#upgQuickMults [data-m]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const p = getUpgradeParams();
+        if (p.stakeTotal <= 0) { toast('Сначала выбери ставку!', '#fbbf24'); return; }
+        const goal = p.stakeTotal * parseFloat(b.dataset.m);
+        const best = [...CATALOG].sort((a, b) => Math.abs(a.floor - goal) - Math.abs(b.floor - goal))[0];
+        if (best) { upgTargetGid = best.id; renderUpgrader(); }
+      });
+    });
+
+    // Crash
+    $('btnCrashStart').addEventListener('click', startCrash);
+    $('btnCrashCashout').addEventListener('click', () => cashoutCrash());
+    document.querySelectorAll('[data-cb]').forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.cb;
+      $('crashBet').value = v === 'half' ? Math.max(10, Math.floor(state.stars / 2)) : v === 'all' ? Math.max(10, Math.floor(state.stars)) : v;
+    }));
+    document.querySelectorAll('[data-ca]').forEach((b) => b.addEventListener('click', () => { $('crashAuto').value = b.dataset.ca; }));
+
+    // Mines
+    $('btnMinesStart').addEventListener('click', startMines);
+    $('btnMinesCashout').addEventListener('click', cashoutMines);
+    document.querySelectorAll('[data-mb]').forEach((b) => b.addEventListener('click', () => {
+      const v = b.dataset.mb;
+      $('minesBet').value = v === 'half' ? Math.max(10, Math.floor(state.stars / 2)) : v === 'all' ? Math.max(10, Math.floor(state.stars)) : v;
+    }));
+    document.querySelectorAll('[data-mc]').forEach((b) => b.addEventListener('click', () => { $('minesCount').value = b.dataset.mc; }));
+
+    // Contracts
+    $('btnCtClear').addEventListener('click', () => { craftSelectedUids.clear(); renderContracts(); });
+    $('btnCtCraft').addEventListener('click', runContract);
+
+    // Inventory
+    $('invFilterRar').addEventListener('change', renderInventory);
+    $('invSort').addEventListener('change', renderInventory);
+    $('btnSellDupes').addEventListener('click', () => {
+      const seen = new Set();
+      let sold = 0, gain = 0;
+      const keep = [];
+      for (const it of [...state.inventory].sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.price - a.price)) {
+        if (it.pinned || !seen.has(it.slug)) { seen.add(it.slug); keep.push(it); }
+        else { sold++; gain += it.price; }
+      }
+      if (!sold) { toast('Дубликатов нет!'); return; }
+      state.inventory = keep; state.stars += gain;
+      saveState(); updateHeader(); renderInventory();
+      toast(`Продано ${sold} дубл. за ${fmt(gain)} ⭐`);
+    });
+    $('btnSellAll').addEventListener('click', () => {
+      const sellable = state.inventory.filter((x) => !x.pinned);
+      if (!sellable.length) { toast('Нет незакреплённых подарков!'); return; }
+      const gain = sellable.reduce((a, b) => a + b.price, 0);
+      showModal('Продать все подарки?', `<p>Продать <b>${sellable.length} шт.</b> (кроме 🔒) за <b style="color:var(--star)">${fmt(gain)} ⭐</b>?</p>`, [
+        { label: 'Отмена' },
+        {
+          label: 'Продать', cls: 'btn-danger',
+          onClick: () => {
+            state.inventory = state.inventory.filter((x) => x.pinned);
+            state.stars += gain; saveState(); updateHeader(); renderInventory();
+            toast(`Продано за ${fmt(gain)} ⭐`);
+          },
+        },
+      ]);
+    });
+
+    // Codex
+    ['codexSearch', 'codexType', 'codexRar', 'codexOwned', 'codexSort'].forEach((id) => {
+      $(id).addEventListener(id === 'codexSearch' ? 'input' : 'change', renderCodex);
+    });
+
+    // Swap
+    $('btnSwapToTon').addEventListener('click', () => {
+      const stars = Math.max(1, Math.floor(parseFloat($('swapAmount').value || '0') || 0));
+      if (state.stars < stars) { toast('Недостаточно ⭐!', '#fb7185'); return; }
+      state.stars -= stars; state.ton += stars / TON_RATE;
+      saveState(); updateHeader(); toast(`Обменяно ${fmt(stars)} ⭐ → ${fmtTon(stars / TON_RATE)} TON`);
+    });
+    $('btnSwapToStars').addEventListener('click', () => {
+      const ton = Math.max(0.01, parseFloat($('swapAmount').value || '0') || 0);
+      if (state.ton < ton) { toast('Недостаточно TON!', '#fb7185'); return; }
+      const add = Math.floor(ton * TON_RATE);
+      state.ton -= ton; state.stars += add;
+      saveState(); updateHeader(); toast(`Обменяно ${fmtTon(ton)} TON → ${fmt(add)} ⭐`);
+    });
+
+    // Saves Export / Import
+    $('btnExportSave').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `giftdrop_slot${activeSlot}.json`;
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      toast('Сейв сохранён в .json!');
+    });
+    $('btnImportSaveFile').addEventListener('click', () => $('importFileInput').click());
+    $('importFileInput').addEventListener('change', (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const parsed = JSON.parse(r.result);
+          if (typeof parsed.stars !== 'number' || !Array.isArray(parsed.inventory)) throw new Error();
+          state = Object.assign(createFreshState('Слот ' + activeSlot), parsed, {
+            stats: Object.assign(createFreshState().stats, parsed.stats || {}),
+          });
+          saveState(); updateHeader(); renderAllCurrent();
+          toast('Сейв успешно загружен из файла!', '#22c55e');
+        } catch (_) { toast('Ошибка: неверный формат сейва!', '#fb7185'); }
+      };
+      r.readAsText(f);
+      e.target.value = '';
+    });
+    $('btnCopySaveCode').addEventListener('click', () => {
+      const code = encodeSaveB64();
+      navigator.clipboard?.writeText(code).then(
+        () => toast('Код сейва скопирован в буфер!', '#22c55e'),
+        () => showModal('Код сейва', `<textarea class="input" style="width:100%;height:140px;font-family:var(--mono);font-size:11px;">${code}</textarea>`)
+      );
+    });
+    $('btnPasteSaveCode').addEventListener('click', () => {
+      showModal('Импорт кода сейва', `<textarea id="pasteSaveArea" class="input" style="width:100%;height:130px;font-family:var(--mono);font-size:11px;" placeholder="Вставь сюда код сейва..."></textarea>`, [
+        { label: 'Отмена' },
+        {
+          label: 'Загрузить', cls: 'btn-primary',
+          onClick: () => {
+            try {
+              state = decodeSaveB64($('pasteSaveArea').value);
+              saveState(); updateHeader(); renderAllCurrent();
+              toast('Сейв восстановлен!', '#22c55e');
+            } catch (_) { toast('Неверный код сейва!', '#fb7185'); }
+          },
+        },
+      ]);
+    });
+    $('btnHardReset').addEventListener('click', () => {
+      showModal('Сбросить слот #' + activeSlot + '?', '<p>Весь инвентарь, прогресс и баланс в текущем слоте будут сброшены до 2 500 ⭐.</p>', [
+        { label: 'Отмена' },
+        {
+          label: 'Сбросить', cls: 'btn-danger',
+          onClick: () => {
+            state = createFreshState('Слот ' + activeSlot);
+            saveState(); updateHeader(); renderAllCurrent();
+            toast('Слот сброшен!');
+          },
+        },
+      ]);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    $('brandSub').textContent = `Все ${CATALOG.length} подарка Telegram (123 NFT + 29 лимиток + 11 обычных) • Виртуальный симулятор`;
+    bindAll();
+    updateHeader();
+    renderCasesView();
+  });
+})();
+
+</script>
+</body>
+</html>
