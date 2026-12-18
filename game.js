@@ -4,7 +4,21 @@
   'use strict';
 
   const CATALOG = window.TG_GIFTS_CATALOG || [];
+  const TG_MODELS = window.TG_MODELS || {};
+  const TG_BACKDROPS = window.TG_BACKDROPS || [];
   const BY_ID = new Map(CATALOG.map((g) => [g.id, g]));
+
+  function modelImgUrl(tgName, modelName) {
+    return `https://cdn.changes.tg/gifts/models/${encodeURIComponent(tgName)}/png/${encodeURIComponent(modelName)}.png`;
+  }
+
+  function safeImgTag(src, fb, em, cls, alt) {
+    if (!src) return `<span class="em">${em || '🎁'}</span>`;
+    const safeFb = (fb || '').replace(/'/g, '');
+    const safeAlt = String(alt || '').replace(/"/g, '&quot;');
+    const safeEm = String(em || '🎁').replace(/'/g, '');
+    return `<img class="${cls}" src="${src}" alt="${safeAlt}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb;this.dataset.fb='';}else{var s=document.createElement('span');s.className='em';s.textContent='${safeEm}';this.replaceWith(s);}" data-fb="${safeFb}" />`;
+  }
   const TON_RATE = 180;
   const SAVE_PREFIX = 'giftdrop_v2_slot_';
   const ACTIVE_SLOT_KEY = 'giftdrop_v2_active_slot';
@@ -397,29 +411,50 @@
     });
   }
 
-  // Gift generator with NFT traits & pattern index
+  // Gift generator with REAL Telegram models (7,925!) & REAL backdrops (80!)
   function rollGift(base) {
     const isNft = base.type === 'nft';
-    let model = null, backdrop = null, bg = '#151a24', patIdx = 0, mint = null, mult = 1;
+    let model = null, modelPct = null, backdrop = null, bg = '#151a24', bgCenter = '#232836', bgEdge = '#0e1015';
+    let patIdx = 0, mint = null, mult = 1, img = base.img || null;
     if (isNft) {
-      const m = weightedPick(MODELS, (x) => x.w);
-      const b = weightedPick(BACKDROPS, (x) => x.w);
-      model = m.name; backdrop = b.name; bg = b.bg;
+      const mList = base.tgName && TG_MODELS[base.tgName];
+      if (mList && mList.length) {
+        const picked = weightedPick(mList, (x) => Math.max(1, x[1] || 15));
+        model = picked[0];
+        const permille = picked[1] || 15;
+        modelPct = permille / 10; // % rarity from Telegram
+        img = modelImgUrl(base.tgName, model);
+        // Real rarity-driven price multiplier!
+        const mMult = permille <= 4 ? 3.2 : permille <= 6 ? 2.4 : permille <= 10 ? 1.85 : permille <= 15 ? 1.4 : permille <= 22 ? 1.15 : 1.0;
+        mult *= mMult;
+      } else {
+        const m = weightedPick(MODELS, (x) => x.w);
+        model = m.name;
+        mult *= m.mult;
+      }
+      if (TG_BACKDROPS.length) {
+        const bd = TG_BACKDROPS[Math.floor(Math.random() * TG_BACKDROPS.length)];
+        backdrop = bd[0]; bgCenter = bd[1]; bgEdge = bd[2]; bg = bd[1];
+      } else {
+        const b = weightedPick(BACKDROPS, (x) => x.w);
+        backdrop = b.name; bg = b.bg; bgCenter = b.bg; bgEdge = '#0c0e13';
+      }
       patIdx = Math.floor(Math.random() * PATTERNS.length);
       mint = 1 + Math.floor(Math.random() * Math.max(10, base.issued || 5000));
       let mb = 1;
       if (mint <= 10) mb = 2.6;
       else if (mint <= 100) mb = 1.45;
       else if ([69, 77, 111, 222, 333, 555, 666, 777, 888, 999].includes(mint)) mb = 1.55;
-      mult = m.mult * mb;
+      mult *= mb;
     } else if (base.type === 'limited') {
-      bg = '#1b1d28'; patIdx = 4;
+      bgCenter = '#23273a'; bgEdge = '#10121b'; bg = '#1b1d28'; patIdx = 4;
     } else {
-      bg = '#141820'; patIdx = 2;
+      bgCenter = '#1e2432'; bgEdge = '#0e1118'; bg = '#141820'; patIdx = 2;
     }
     return {
       uid: uid(), gid: base.id, slug: base.slug, name: base.name, emoji: base.emoji,
-      type: base.type, rarity: base.rarity, mint, model, backdrop, bg, patIdx,
+      tgName: base.tgName || null, img, fallbackImg: base.fallbackImg || base.img || null,
+      type: base.type, rarity: base.rarity, mint, model, modelPct, backdrop, bg, bgCenter, bgEdge, patIdx,
       price: Math.max(10, Math.round(base.floor * mult)),
       pinned: false, acquiredAt: Date.now(),
     };
@@ -469,18 +504,24 @@
   function cardHTML(item, opts) {
     const o = opts || {};
     const isBase = !item.uid;
+    const baseRef = isBase ? item : (BY_ID.get(item.gid) || item);
     const price = isBase ? item.floor : item.price;
-    const bg = item.bg || (item.type === 'nft' ? '#1c1c2e' : '#151821');
-    const patIdx = item.patIdx !== undefined ? item.patIdx : (item.slug.length % PATTERNS.length);
+    const bgCenter = item.bgCenter || item.bg || (item.type === 'nft' ? '#25263a' : '#1b1f2b');
+    const bgEdge = item.bgEdge || '#0e1016';
+    const imgSrc = item.img || baseRef.img || null;
+    const imgFb = item.fallbackImg || baseRef.fallbackImg || baseRef.img || null;
+    const patIdx = item.patIdx !== undefined ? item.patIdx : ((item.slug || '').length % PATTERNS.length);
     const sub = isBase
-      ? (item.issued ? `Тираж ${fmt(item.issued)}` : (item.drop === 'regular' ? 'Обычный' : item.drop))
+      ? (item.modelCount ? `${item.modelCount} мод. · ${item.issued ? fmt(item.issued) + ' шт.' : item.drop}` : (item.issued ? `Тираж ${fmt(item.issued)}` : (item.drop === 'regular' ? 'Обычный' : item.drop)))
       : (item.model ? `${item.model} · ${item.backdrop}` : (item.type === 'limited' ? 'Лимитированный' : 'Обычный'));
     return `
       <div class="g-card rar-${item.rarity} ${o.selected ? 'selected' : ''} ${o.locked ? 'locked' : ''}" ${o.attr || ''}>
-        <div class="g-stage pat-${patIdx}" style="--bd:${bg}">
+        <div class="g-stage pat-${patIdx}" style="background-color:${bgEdge};--bd:${bgCenter};box-shadow:inset 0 0 42px ${bgEdge};">
+          <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 42%, ${bgCenter}cc 0%, ${bgEdge}ee 100%);opacity:0.9;z-index:0;"></div>
           ${item.mint ? `<span class="g-mint">#${item.mint}</span>` : ''}
+          ${item.modelPct ? `<span class="g-rarity-pct">${item.modelPct.toFixed(1)}%</span>` : ''}
           ${item.pinned ? `<span class="g-pin-ico"><svg class="ico ico-sm" viewBox="0 0 24 24" style="width:12px;height:12px"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>` : ''}
-          <span class="em">${item.emoji}</span>
+          ${safeImgTag(imgSrc, imgFb, item.emoji, 'g-pic', item.name)}
           <span class="g-type">${item.type === 'nft' ? 'NFT' : item.type === 'limited' ? 'LIM' : 'REG'}</span>
         </div>
         <div class="g-name" title="${item.name}">${item.name}</div>
@@ -495,11 +536,11 @@
   }
 
   // Live ticker (local simulation)
-  function pushTicker(handle, base, price) {
+  function pushTicker(handle, base, price, customImg) {
     const tr = $('liveTicker');
     const el = document.createElement('div');
     el.className = `tick-chip rar-${base.rarity}`;
-    el.innerHTML = `<i class="dot-r"></i><span class="u">${handle}</span><span>${base.emoji}</span><span class="n">${base.name}</span><span class="p">${fmt(price)}⭐</span>`;
+    el.innerHTML = `<i class="dot-r"></i><span class="u">${handle}</span>${safeImgTag(customImg || base.img, base.fallbackImg, base.emoji, 't-pic', base.name)}<span class="n">${base.name}</span><span class="p">${fmt(price)}⭐</span>`;
     el.addEventListener('click', () => openGiftModal(base.id));
     tr.prepend(el);
     while (tr.children.length > 14) tr.lastChild.remove();
@@ -546,9 +587,9 @@
         <div class="case-tile ${c.id === activeCaseId ? 'active' : ''}" style="--case-col:${c.color}" data-cid="${c.id}">
           <div class="case-stage">
             <div class="chase">
-              ${ch[1] ? `<span class="g-em side">${ch[1].emoji}</span>` : ''}
-              <span class="g-em mid">${ch[0].emoji}</span>
-              ${ch[2] ? `<span class="g-em side">${ch[2].emoji}</span>` : ''}
+              ${ch[1] ? safeImgTag(ch[1].img, ch[1].fallbackImg, ch[1].emoji, 'g-img side', ch[1].name) : ''}
+              ${safeImgTag(ch[0].img, ch[0].fallbackImg, ch[0].emoji, 'g-img mid', ch[0].name)}
+              ${ch[2] ? safeImgTag(ch[2].img, ch[2].fallbackImg, ch[2].emoji, 'g-img side', ch[2].name) : ''}
             </div>
           </div>
           <div class="case-meta">
@@ -583,7 +624,7 @@
       rail.innerHTML = `<div class="rail-marker"></div><div class="rail-track">${
         Array.from({ length: 18 }, () => {
           const g = cs.pool[Math.floor(Math.random() * cs.pool.length)];
-          return `<div class="rail-card rar-${g.rarity}"><span class="em">${g.emoji}</span><span class="nm">${g.name}</span><span class="pr">${fmt(g.floor)} ⭐</span></div>`;
+          return `<div class="rail-card rar-${g.rarity}">${safeImgTag(g.img, g.fallbackImg, g.emoji, 'g-pic', g.name)}<span class="nm">${g.name}</span><span class="pr">${fmt(g.floor)} ⭐</span></div>`;
         }).join('')
       }</div>`;
       stack.appendChild(rail);
@@ -626,7 +667,7 @@
       let html = '';
       for (let k = 0; k < totalCards; k++) {
         const g = k === winIdx ? inst : rollFromCase(cs);
-        html += `<div class="rail-card rar-${g.rarity}"><span class="em">${g.emoji}</span><span class="nm">${g.name}</span><span class="pr">${fmt(k === winIdx ? inst.price : g.floor)} ⭐</span></div>`;
+        html += `<div class="rail-card rar-${g.rarity}">${safeImgTag(g.img, g.fallbackImg, g.emoji, 'g-pic', g.name)}<span class="nm">${g.name}</span><span class="pr">${fmt(k === winIdx ? inst.price : g.floor)} ⭐</span></div>`;
       }
       track.innerHTML = html;
       rail.appendChild(marker); rail.appendChild(track); stack.appendChild(rail);
@@ -656,7 +697,7 @@
     }
 
     setTimeout(() => {
-      wins.forEach((w) => { grant(w); pushTicker('Ты', BY_ID.get(w.gid) || w, w.price); });
+      wins.forEach((w) => { grant(w); pushTicker('Ты', BY_ID.get(w.gid) || w, w.price, w.img); });
       spinningCase = false;
       $('btnOpenCase').disabled = false;
       updateHeader();
@@ -873,7 +914,7 @@
         <div class="player-row ${p.isMe ? 'me' : ''}" style="--pcol:${p.color}">
           <div>
             <div class="nm">${p.handle}</div>
-            <div class="gifts-mini">${p.items.map((g) => g.emoji).join(' ')}${p.stars ? ` +${fmt(p.stars)}⭐` : ''}</div>
+            <div class="gifts-mini">${p.items.map((g) => safeImgTag(g.img, g.fallbackImg, g.emoji, 'mini-pic', g.name)).join(' ')}${p.stars ? ` +${fmt(p.stars)}⭐` : ''}</div>
           </div>
           <div>
             <div class="pct">${pot > 0 ? ((p.value / pot) * 100).toFixed(1) : '0.0'}%</div>
@@ -1535,26 +1576,95 @@
   function openGiftModal(gid) {
     const g = BY_ID.get(gid); if (!g) return;
     const owned = state.inventory.filter((x) => x.slug === g.slug).length;
-    showModal(
-      g.name,
-      `<div style="display:grid;grid-template-columns:165px 1fr;gap:16px;align-items:center;">
-         ${cardHTML(g)}
-         <div style="display:flex;flex-direction:column;gap:7px;font-size:12.5px;">
-           <div><span class="muted">Тип:</span> <b>${g.type === 'nft' ? 'Коллекционный NFT' : g.type === 'limited' ? 'Лимитированный' : 'Обычный'}</b></div>
-           <div><span class="muted">Редкость:</span> <span class="rar-tag rar-${g.rarity}"><i></i>${RARITY_LABEL[g.rarity]}</span></div>
-           <div><span class="muted">Цена дропа TG:</span> <b class="mono">${fmt(g.stars)} ⭐</b></div>
-           <div><span class="muted">Игровой floor:</span> <b class="mono" style="color:var(--gold)">${fmt(g.floor)} ⭐ (${fmtTon(g.floor / TON_RATE)} TON)</b></div>
-           <div><span class="muted">Выпущено / тираж:</span> <b class="mono">${g.issued ? fmt(g.issued) + ' шт.' : (g.supply ? fmt(g.supply) + ' шт.' : 'Безлимитный')}</b></div>
-           <div><span class="muted">Сезон:</span> <b>${g.drop} · ${g.release}</b></div>
-           <div><span class="muted">У тебя в инвентаре:</span> <b class="mono">${owned} шт.</b></div>
-           ${g.fragmentUrl ? `<a href="${g.fragmentUrl}" target="_blank" rel="noopener" style="color:var(--accent);font-size:12px;">Смотреть коллекцию на Fragment ↗</a>` : ''}
-         </div>
-       </div>`,
-      [
-        { label: 'Поставить целью в Апгрейд', cls: 'btn-primary', onClick: () => { upgTargetGid = g.id; switchView('upgrader'); } },
-        { label: 'Закрыть' },
-      ]
-    );
+    const mList = g.tgName && TG_MODELS[g.tgName] ? TG_MODELS[g.tgName] : [];
+    let previewModel = 'Original';
+    let previewImg = g.img;
+    let previewBd = TG_BACKDROPS[0] || ['Midnight', '#1d2438', '#0c0f18'];
+
+    function renderModalInner() {
+      const pct = previewModel === 'Original'
+        ? ''
+        : (() => { const hit = mList.find((x) => x[0] === previewModel); return hit ? ` · ${(hit[1] / 10).toFixed(1)}%` : ''; })();
+      return `
+        <div style="display:grid;grid-template-columns:180px 1fr;gap:16px;align-items:center;">
+          <div class="g-card rar-${g.rarity}" style="cursor:default;">
+            <div class="g-stage pat-0" id="modStage" style="height:152px;background:radial-gradient(circle at 50% 42%, ${previewBd[1]}, ${previewBd[2]});">
+              ${safeImgTag(previewImg, g.fallbackImg, g.emoji, 'g-pic', g.name)}
+              <span class="g-type">${g.type === 'nft' ? 'NFT' : g.type === 'limited' ? 'LIM' : 'REG'}</span>
+            </div>
+            <div class="g-name" id="modModelLbl" style="text-align:center;">${previewModel}${pct}</div>
+            <div class="g-sub" id="modBdLbl" style="text-align:center;">${previewBd[0]}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:12.5px;">
+            <div><span class="muted">Тип:</span> <b>${g.type === 'nft' ? 'Коллекционный NFT' : g.type === 'limited' ? 'Лимитированный' : 'Обычный'}</b></div>
+            <div><span class="muted">Редкость:</span> <span class="rar-tag rar-${g.rarity}"><i></i>${RARITY_LABEL[g.rarity]}</span></div>
+            <div><span class="muted">Цена дропа TG:</span> <b class="mono">${fmt(g.stars)} ⭐</b></div>
+            <div><span class="muted">Игровой floor:</span> <b class="mono" style="color:var(--gold)">${fmt(g.floor)} ⭐ (${fmtTon(g.floor / TON_RATE)} TON)</b></div>
+            <div><span class="muted">Тираж:</span> <b class="mono">${g.issued ? fmt(g.issued) + ' шт.' : (g.supply ? fmt(g.supply) + ' шт.' : 'Безлимитный')}</b></div>
+            <div><span class="muted">Сезон:</span> <b>${g.drop} · ${g.release}</b></div>
+            <div><span class="muted">У тебя в инвентаре:</span> <b class="mono">${owned} шт.</b></div>
+            ${mList.length ? `<div><span class="muted">Моделей в TG:</span> <b class="mono">${mList.length} шт.</b></div>` : ''}
+            ${g.fragmentUrl ? `<a href="${g.fragmentUrl}" target="_blank" rel="noopener" style="color:var(--accent);font-size:12px;">Открыть коллекцию на Fragment ↗</a>` : ''}
+          </div>
+        </div>
+        ${mList.length ? `
+          <div>
+            <div class="section-label" style="margin-bottom:6px;">Реальные модели из Telegram (${mList.length})</div>
+            <div class="model-chips" id="modModelGrid">
+              <button class="m-chip active" data-mname="Original">
+                ${safeImgTag(g.img, g.fallbackImg, g.emoji, '', 'Original')}
+                <span class="mn">Original</span><span class="mr">база</span>
+              </button>
+              ${mList.map((m) => `
+                <button class="m-chip" data-mname="${m[0].replace(/"/g, '&quot;')}">
+                  <img src="${modelImgUrl(g.tgName, m[0])}" loading="lazy" decoding="async" referrerpolicy="no-referrer" alt="" />
+                  <span class="mn">${m[0]}</span><span class="mr">${(m[1] / 10).toFixed(1)}%</span>
+                </button>`).join('')}
+            </div>
+          </div>
+          <div>
+            <div class="section-label" style="margin-bottom:6px;">Официальные фоны Telegram (${TG_BACKDROPS.length})</div>
+            <div class="bd-swatches" id="modBdGrid">
+              ${TG_BACKDROPS.map((b, i) => `<button class="bd-sw ${i === 0 ? 'active' : ''}" data-bdi="${i}" title="${b[0]}" style="background:radial-gradient(circle, ${b[1]}, ${b[2]})"></button>`).join('')}
+            </div>
+          </div>
+        ` : ''}`;
+    }
+
+    showModal(g.name, renderModalInner(), [
+      { label: 'Поставить целью в Апгрейд', cls: 'btn-primary', onClick: () => { upgTargetGid = g.id; switchView('upgrader'); } },
+      { label: 'Закрыть' },
+    ]);
+
+    const mg = $('modModelGrid');
+    if (mg) {
+      mg.querySelectorAll('.m-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          previewModel = btn.dataset.mname;
+          previewImg = previewModel === 'Original' ? g.img : modelImgUrl(g.tgName, previewModel);
+          mg.querySelectorAll('.m-chip').forEach((b) => b.classList.toggle('active', b === btn));
+          const st = $('modStage');
+          if (st) { const im = st.querySelector('img'); if (im) { im.dataset.fb = g.fallbackImg || ''; im.src = previewImg; } }
+          const hit = mList.find((x) => x[0] === previewModel);
+          const ml = $('modModelLbl');
+          if (ml) ml.textContent = previewModel + (hit ? ` · ${(hit[1] / 10).toFixed(1)}%` : '');
+        });
+      });
+    }
+    const bgEl = $('modBdGrid');
+    if (bgEl) {
+      bgEl.querySelectorAll('.bd-sw').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const i = parseInt(btn.dataset.bdi, 10);
+          previewBd = TG_BACKDROPS[i];
+          bgEl.querySelectorAll('.bd-sw').forEach((b) => b.classList.toggle('active', b === btn));
+          const st = $('modStage');
+          if (st) st.style.background = `radial-gradient(circle at 50% 42%, ${previewBd[1]}, ${previewBd[2]})`;
+          const bl = $('modBdLbl');
+          if (bl) bl.textContent = previewBd[0];
+        });
+      });
+    }
   }
 
   // =========================================================================
